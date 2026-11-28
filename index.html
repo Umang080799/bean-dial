@@ -25,7 +25,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",sys
 .hero{background:radial-gradient(120% 90% at 85% 0%,#4a2c1b 0%,#24160f 45%,#140c08 100%);color:#f6ece2;padding:calc(22px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 74px max(18px,env(safe-area-inset-left));position:relative;overflow:hidden}
 .hero:after{content:"";position:absolute;right:-60px;top:-40px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#f0c58a 0 18%,#c98a3a 30%,#6b3d1f 58%,transparent 60%);opacity:.22}
 .brand{display:flex;align-items:center;gap:12px;max-width:560px;margin:0 auto;position:relative;z-index:1}
-.crest{width:46px;height:46px;border-radius:14px;background:linear-gradient(145deg,#f0c58a,#b9772f);display:grid;place-items:center;color:#1c120d;font:700 24px Sora,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.5);flex:none}
+.crest{width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #e0a458;box-shadow:0 6px 18px rgba(0,0,0,.4);flex:none;background:#2a1a12}
 h1{font:700 26px/1.1 Sora,sans-serif;margin:0;letter-spacing:-.01em;text-wrap:balance}
 .tag{margin:3px 0 0;font-size:14px;color:#d9c6b4}
 main{max-width:560px;margin:-56px auto 0;padding:0 max(14px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));position:relative;z-index:2}
@@ -93,7 +93,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
 <body>
 <header class="hero">
   <div class="brand">
-    <div class="crest" aria-hidden="true">U</div>
+    <img class="crest" src="avatar.jpg" alt="Umang">
     <div><h1>Umang's Barista Center</h1><p class="tag">Dial in every bag on the La Specialista Arte Evo</p></div>
   </div>
 </header>
@@ -150,7 +150,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   <div id="savedList" class="meta">Nothing saved yet. Dial in a bag, then tap save.</div>
 </section>
 
-<p class="foot">Version 6. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
+<p class="foot">Version 7. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
 </main>
 <script>
 {
