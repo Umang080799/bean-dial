@@ -38,6 +38,11 @@ h2{font:600 17px/1.2 Sora,sans-serif;margin:0 0 12px}
 .btn input{position:absolute;opacity:0;width:1px;height:1px}
 .btn svg{width:20px;height:20px}
 .status{font-size:14px;color:var(--mute);margin-top:8px;min-height:20px}
+.lt{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
+.lth{display:flex;align-items:center;gap:8px;font-size:15px}.lth svg{width:22px;height:22px;color:var(--crema2);flex:none}
+.lt p{margin:4px 0 0}
+textarea{font:16px/1.4 "DM Sans";width:100%;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:10px 14px;margin-top:10px;resize:vertical}
+.ltbtn{margin-top:8px;width:100%;background:var(--soft);border-color:var(--line);font-weight:600}
 button{font:500 15px "DM Sans",sans-serif;min-height:44px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;cursor:pointer}
 button:focus-visible,.btn:focus-within,input:focus-visible,summary:focus-visible{outline:3px solid var(--crema);outline-offset:2px}
 .ticket{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
@@ -106,6 +111,12 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
       <div class="status" id="status">Fill the photo with the front label, straight on.</div>
     </div>
   </div>
+  <div class="lt">
+    <div class="lth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 10h8M8 14h5"/></svg><b>More accurate: scan text with iPhone</b></div>
+    <p class="meta">Tap the box, then tap <b>Scan Text</b> (or the scan icon on the keyboard) and point at the label. You can also paste text.</p>
+    <textarea id="lt" rows="3" placeholder="Tap here, then Scan Text" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <button id="ltgo" class="ltbtn">Use this text</button>
+  </div>
 </section>
 
 <section class="card" id="bean">
@@ -150,7 +161,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   <div id="savedList" class="meta">Nothing saved yet. Dial in a bag, then tap save.</div>
 </section>
 
-<p class="foot">Version 9. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
+<p class="foot">Version 10. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
 </main>
 <script>
 {
@@ -409,6 +420,41 @@ async function prep(file){
     {make:() => adaptive(view(.12,.08,.88,.92,2600)), psm:'11'},
     {make:() => view(0,0,1,1,2400,'grayscale(1) contrast(1.35)'), psm:'3'}];
 }
+function applyRead(text, names, st){
+  const roaster = findRoaster(text);
+  const rk = toks(roaster);
+  const rj = rk.join(''); names = names.filter(n => { const nt = toks(n); return !(rk.length && (nt.every(w => rk.some(k => k===w || lev(k,w)<=1)) || (rj.length >= 5 && nt.join('').includes(rj)))); });
+  const name = [roaster, names[0]].filter(Boolean).join(' · ') || names.slice(0,2).join(' · ');
+  S.roaster = roaster;
+  const hit = findSaved(name) || matchSavedText(text);
+  if (hit){ Object.assign(S, {key:hit.name, roast:hit.roast, g:hit.g, t:hit.t, name:hit.name, roaster:hit.roaster||roaster, src:'saved'}); $('bwhy').textContent = ''; st.textContent = `Recognised “${hit.name}” from your saved bags, so your settings are loaded.`; }
+  else {
+    S.key = null;
+    const gr = guessRoast(text);
+    S.name = name;
+    if (gr){ Object.assign(S, {roast:gr.roast, g:0, t:0, src:gr.src}); $('bwhy').textContent = gr.why; st.textContent = name ? 'Done. Check the name and roast, and fix either if it looks wrong.' : 'Got the roast, but couldn\'t read a clear name. Type it in the box below.'; }
+    else { S.src = 'pick a roast'; $('bwhy').textContent = ''; st.textContent = text ? 'Read the label but found no roast or tasting notes. Pick the roast below.' : 'Couldn\'t read any text. Try a flat, well-lit, close photo of the front label.'; }
+  }
+  $('bname').textContent = S.name || 'Your beans'; $('bedit').value = S.name || '';
+  $('bmeta').textContent = '';
+  render();
+}
+function namesFromText(text){
+  const flav = new Set([...LIGHT, ...MED, ...DARK]);
+  const out = [];
+  for (const raw of text.split(/\n+/)){
+    if (/(\.|^)(com|ca|net|org)\b|www|https?|@|\d{2,}/i.test(raw)) continue;
+    const w = raw.replace(/[^A-Za-zÀ-ÿ'&\s-]/g,' ').split(/\s+/).filter(x => /[A-Za-zÀ-ÿ]{2}/.test(x));
+    if (!w.length || STOP.test(w[0])) continue;
+    const keep = w.filter(x => !DROP.test(x));
+    const low = keep.map(x => x.toLowerCase());
+    if (keep.join('').length < 4 || keep.length > 4) continue;
+    if (low.every(x => flav.has(x) || /^(roast|blend|medium|dark|light|natural|washed|honey|whole|bean|beans|single|origin)$/.test(x))) continue;
+    out.push(low.join(' ').replace(/(^|[\s'-])([a-zà-ÿ])/g,(m,a,b)=>a+b.toUpperCase()));
+    if (out.length === 2) break;
+  }
+  return out;
+}
 $('file').addEventListener('change', async e => {
   const file = e.target.files[0]; if (!file) return;
   const url = URL.createObjectURL(file);
@@ -435,28 +481,24 @@ $('file').addEventListener('change', async e => {
     } finally { worker.terminate(); }
     text = text.trim();
     $('ocrbox').hidden = !text; $('ocr').textContent = text;
-    const roaster = findRoaster(text);
-    const rk = toks(roaster);
-    const rj = rk.join(''); names = names.filter(n => { const nt = toks(n); return !(rk.length && (nt.every(w => rk.some(k => k===w || lev(k,w)<=1)) || (rj.length >= 5 && nt.join('').includes(rj)))); });
-    const name = [roaster, names[0]].filter(Boolean).join(' · ') || names.slice(0,2).join(' · ');
-    S.roaster = roaster;
-    const hit = findSaved(name) || matchSavedText(text);
-    if (hit){ Object.assign(S, {key:hit.name, roast:hit.roast, g:hit.g, t:hit.t, name:hit.name, roaster:hit.roaster||roaster, src:'saved'}); $('bwhy').textContent = ''; st.textContent = `Recognised “${hit.name}” from your saved bags, so your settings are loaded.`; }
-    else {
-      S.key = null;
-      const gr = guessRoast(text);
-      S.name = name;
-      if (gr){ Object.assign(S, {roast:gr.roast, g:0, t:0, src:gr.src}); $('bwhy').textContent = gr.why; st.textContent = name ? 'Done. Check the name and roast, and fix either if it looks wrong.' : 'Got the roast, but couldn\'t read a clear name. Type it in the box below.'; }
-      else { S.src = 'pick a roast'; $('bwhy').textContent = ''; st.textContent = text ? 'Read the label but found no roast or tasting notes. Pick the roast below.' : 'Couldn\'t read any text. Try a flat, well-lit, close photo of the front label.'; }
-    }
-    $('bname').textContent = S.name || 'Your beans'; $('bedit').value = S.name || '';
-    $('bmeta').textContent = '';
+    applyRead(text, names, st);
     render();
   } catch (err) {
     st.textContent = navigator.onLine ? 'Couldn\'t read that photo. Try again, or pick the roast below.' : 'You\'re offline and the label reader isn\'t downloaded yet. Pick the roast below.';
   }
 });
 
+let ltTimer = null;
+function useLiveText(){
+  const text = $('lt').value.trim(), st = $('status');
+  if (!text){ st.textContent = 'Scan or paste some label text first.'; $('lt').focus(); return; }
+  $('thumb').outerHTML = THUMB_EMPTY;
+  $('ocrbox').hidden = false; $('ocr').textContent = text;
+  applyRead(text, namesFromText(text), st);
+  if (/^Done|^Got|^Recognised/.test(st.textContent)) st.textContent = st.textContent.replace(/^Done\./, 'Read from iPhone text.');
+}
+$('ltgo').onclick = useLiveText;
+$('lt').addEventListener('input', () => { clearTimeout(ltTimer); const v = $('lt').value.trim(); if (v.split(/\s+/).length >= 4) ltTimer = setTimeout(useLiveText, 900); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();
 }
