@@ -122,7 +122,7 @@ input[type=text]{font:16px "DM Sans";width:100%;min-height:44px;border-radius:12
   <div id="savedList" class="note">Nothing saved yet. Dial in a bag, then tap save.</div>
 </section>
 
-<p class="note">Version 3. Tip: once a bag's name and roast are right, tap save, and future scans will recognise it even from a blurry photo. Your saved bags live on this phone only. Starting points follow the Arte Evo manual (15 grind settings, factory default 9; MIN for dark, MED for medium-dark, MAX for light-medium roasts; fill to the dose line) plus common barista practice. Every bean is different, so trust the shot check.</p>
+<p class="note">Version 4. Tip: to fix a saved bag's name, edit the name box and tap save (it renames it), or tap ✕ to delete it. Once a bag's name and roast are right, save it, and future scans will recognise it even from a blurry photo. Your saved bags live on this phone only. Starting points follow the Arte Evo manual (15 grind settings, factory default 9; MIN for dark, MED for medium-dark, MAX for light-medium roasts; fill to the dose line) plus common barista practice. Every bean is different, so trust the shot check.</p>
 </main>
 <script>
 {
@@ -134,7 +134,7 @@ const TN = ['MIN','MED','MAX'];
 const MODES = [['double','Double'],['single','Single'],['americano','Americano'],['cold','Cold brew']];
 const KEY = 'beandial.saved';
 let saved = []; try { saved = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) {}
-const S = {roast:'medium', mode:'double', g:0, t:0, name:'', roaster:'', src:'pick a roast'};
+const S = {key:null, roast:'medium', mode:'double', g:0, t:0, name:'', roaster:'', src:'pick a roast'};
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 
 function rec(){
@@ -201,15 +201,18 @@ function renderSaved(){
     const bt = document.createElement('button');
     const n = document.createElement('b'); n.textContent = b.name || 'Unnamed bag';
     const sp = document.createElement('span'); sp.textContent = `${b.roast} · grind ${BASE[b.roast]+b.g} · ${TN[clamp(TEMPI[b.roast]+b.t,0,2)]}`;
-    bt.append(n, sp); bt.onclick = () => { Object.assign(S, {roast:b.roast, g:b.g, t:b.t, name:b.name, roaster:b.roaster||'', src:'saved'}); $('bname').textContent = b.name; $('bmeta').textContent = b.roaster || ''; $('bwhy').textContent = ''; $('bedit').value = b.name; render(); window.scrollTo({top:0,behavior:'smooth'}); };
-    L.appendChild(bt);
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;align-items:stretch';
+    const del = document.createElement('button'); del.textContent = '✕'; del.setAttribute('aria-label', 'Delete ' + (b.name||'bag')); del.style.cssText = 'width:44px;flex:none;margin-top:8px;padding:0;justify-content:center';
+    del.onclick = () => { if (del.dataset.armed){ saved.splice(i,1); try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {} if ((S.key||'') === b.name) S.key = null; renderSaved(); } else { del.dataset.armed = '1'; del.textContent = 'Delete?'; del.style.width = 'auto'; del.style.padding = '0 10px'; setTimeout(() => { if (del.isConnected){ delete del.dataset.armed; del.textContent = '✕'; del.style.width = '44px'; del.style.padding = '0'; } }, 3000); } };
+    bt.append(n, sp); bt.onclick = () => { Object.assign(S, {key:b.name, roast:b.roast, g:b.g, t:b.t, name:b.name, roaster:b.roaster||'', src:'saved'}); $('bname').textContent = b.name; $('bmeta').textContent = b.roaster || ''; $('bwhy').textContent = ''; $('bedit').value = b.name; render(); window.scrollTo({top:0,behavior:'smooth'}); };
+    row.append(bt, del); L.appendChild(row);
   });
 }
 
 function matchSavedText(text){
   const t = toks(text); let best = null, bs = 0;
   for (const b of saved){
-    const words = toks(b.name||'').filter(w => w.length>=4 && !DROP.test(w));
+    const words = toks(b.name||'').filter(w => w.length>=4 && !DROP.test(w) && !STOP.test(w) && !/^(tasting|notes|milk|chocolate|producer)$/.test(w));
     if (!words.length) continue;
     const joined = t.join('');
     const got = words.filter(w => joined.includes(w) || t.some(x => x===w || (tol(w) && x[0]===w[0] && lev(x,w)<=tol(w)))).length / words.length;
@@ -237,7 +240,7 @@ document.addEventListener('click', e => {
   }
 });
 
-$('bedit').addEventListener('change', e => { S.name = e.target.value.trim(); if (S.name) $('bname').textContent = S.name; });
+$('bedit').addEventListener('input', e => { S.name = e.target.value.trim(); $('bname').textContent = S.name || 'Your beans'; });
 $('reset').onclick = () => { S.g = 0; S.t = 0; $('fb').textContent = 'Back to the starting settings for this roast.'; render(); };
 
 $('save').onclick = () => {
@@ -245,8 +248,9 @@ $('save').onclick = () => {
   if (!name){ $('fb').textContent = 'Give the bag a name first (the box above the roast buttons).'; $('bedit').focus(); return; }
   S.name = name;
   const entry = {name, roaster:S.roaster, roast:S.roast, g:S.g, t:S.t, date:new Date().toISOString().slice(0,10)};
-  saved = saved.filter(b => (b.name||'').toLowerCase() !== name.toLowerCase()); saved.unshift(entry); saved = saved.slice(0,40);
-  try { localStorage.setItem(KEY, JSON.stringify(saved)); $('fb').textContent = `Saved “${name}” on this phone.`; }
+  const old = (S.key||'').toLowerCase();
+  saved = saved.filter(b => { const n = (b.name||'').toLowerCase(); return n !== name.toLowerCase() && n !== old; }); saved.unshift(entry); S.key = name; saved = saved.slice(0,40);
+  try { localStorage.setItem(KEY, JSON.stringify(saved)); $('fb').textContent = old && old !== name.toLowerCase() ? `Renamed and saved as “${name}”.` : `Saved “${name}” on this phone.`; }
   catch (e) { $('fb').textContent = 'Couldn\'t save: this browser is blocking storage (private browsing?).'; }
   renderSaved();
 };
@@ -348,8 +352,9 @@ $('file').addEventListener('change', async e => {
     const name = [roaster, names[0]].filter(Boolean).join(' · ') || names.slice(0,2).join(' · ');
     S.roaster = roaster;
     const hit = findSaved(name) || matchSavedText(text);
-    if (hit){ Object.assign(S, {roast:hit.roast, g:hit.g, t:hit.t, name:hit.name, roaster:hit.roaster||roaster, src:'saved'}); $('bwhy').textContent = ''; st.textContent = `Recognised “${hit.name}” from your saved bags, so your settings are loaded.`; }
+    if (hit){ Object.assign(S, {key:hit.name, roast:hit.roast, g:hit.g, t:hit.t, name:hit.name, roaster:hit.roaster||roaster, src:'saved'}); $('bwhy').textContent = ''; st.textContent = `Recognised “${hit.name}” from your saved bags, so your settings are loaded.`; }
     else {
+      S.key = null;
       const gr = guessRoast(text);
       S.name = name;
       if (gr){ Object.assign(S, {roast:gr.roast, g:0, t:0, src:gr.src}); $('bwhy').textContent = gr.why; st.textContent = name ? 'Done. Check the name and roast, and fix either if it looks wrong.' : 'Got the roast, but couldn\'t read a clear name. Type it in the box below.'; }
