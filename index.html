@@ -122,7 +122,7 @@ input[type=text]{font:16px "DM Sans";width:100%;min-height:44px;border-radius:12
   <div id="savedList" class="note">Nothing saved yet. Dial in a bag, then tap save.</div>
 </section>
 
-<p class="note">Your saved bags live on this phone only. Starting points follow the Arte Evo manual (15 grind settings, factory default 9; MIN for dark, MED for medium-dark, MAX for light-medium roasts; fill to the dose line) plus common barista practice. Every bean is different, so trust the shot check.</p>
+<p class="note">Version 3. Tip: once a bag's name and roast are right, tap save, and future scans will recognise it even from a blurry photo. Your saved bags live on this phone only. Starting points follow the Arte Evo manual (15 grind settings, factory default 9; MIN for dark, MED for medium-dark, MAX for light-medium roasts; fill to the dose line) plus common barista practice. Every bean is different, so trust the shot check.</p>
 </main>
 <script>
 {
@@ -206,6 +206,17 @@ function renderSaved(){
   });
 }
 
+function matchSavedText(text){
+  const t = toks(text); let best = null, bs = 0;
+  for (const b of saved){
+    const words = toks(b.name||'').filter(w => w.length>=4 && !DROP.test(w));
+    if (!words.length) continue;
+    const joined = t.join('');
+    const got = words.filter(w => joined.includes(w) || t.some(x => x===w || (tol(w) && x[0]===w[0] && lev(x,w)<=tol(w)))).length / words.length;
+    if (got > bs){ bs = got; best = b; }
+  }
+  return bs >= 0.66 ? best : null;
+}
 function findSaved(name){ const k = (name||'').trim().toLowerCase(); return k ? saved.find(b => (b.name||'').trim().toLowerCase() === k) : null; }
 
 document.addEventListener('click', e => {
@@ -252,6 +263,20 @@ function loadTess(){
   if (window.Tesseract) return Promise.resolve();
   return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
 }
+function lev(a,b){ if (Math.abs(a.length-b.length)>2) return 9; const d=[...Array(b.length+1).keys()]; for (let i=1;i<=a.length;i++){ let p=d[0]; d[0]=i; for (let j=1;j<=b.length;j++){ const t=d[j]; d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1)); p=t; } } return d[b.length]; }
+const tol = w => w.length >= 8 ? 2 : w.length >= 5 ? 1 : 0;
+function toks(text){ return text.toLowerCase().replace(/0/g,'o').replace(/[^a-zà-ÿ\s]/g,' ').split(/\s+/).filter(w=>w.length>1); }
+function hasPhrase(tokens, phrase){
+  const p = phrase.split(' ');
+  for (let i=0;i+p.length<=tokens.length;i++){ if (p.every((w,j)=> tokens[i+j]===w || (tol(w) && tokens[i+j][0]===w[0] && lev(tokens[i+j],w)<=tol(w)))) return true; }
+  return false;
+}
+const ROASTERS = [['De Mello',['de mello','demello','hellodemello']],['Pilot Coffee Roasters',['pilot coffee','pilotcoffeeroasters']],['Detour Coffee',['detour']],['Propeller Coffee',['propeller']],['Hatch Coffee',['hatch coffee']],['Rosso Coffee Roasters',['rosso']],['Phil & Sebastian',['phil sebastian','philsebastian']],['49th Parallel',['parallel roasters','th parallel']],['Pallet Coffee Roasters',['pallet coffee']],['Monogram Coffee',['monogram']],['Subtext Coffee',['subtext']],['Sam James Coffee Bar',['sam james']],['Ethica Coffee',['ethica']],['Te Aro Coffee',['te aro']],['Reunion Island',['reunion island']],['Kicking Horse',['kicking horse']],['Café Saint-Henri',['saint henri']],['Traffic Coffee',['traffic coffee']],['Dark Horse Espresso',['dark horse']],['Balzac\'s Coffee',['balzac']],['Lavazza',['lavazza']],['illy',['illy']],['Kittel',['kittel']],['Nemesis Coffee',['nemesis']],['Starbucks',['starbucks']],['Tim Hortons',['tim hortons','hortons']],['Pallet',['palletcoffee']]];
+function findRoaster(text){
+  const t = toks(text), joined = t.join('');
+  for (const [name, keys] of ROASTERS){ for (const k of keys){ if (!k.includes(' ') && joined.includes(k) && k.length>=6) return name; if (hasPhrase(t,k)) return name; } }
+  return '';
+}
 const LIGHT = ['floral','jasmine','bergamot','citrus','lemon','lime','grapefruit','orange','berry','blueberry','strawberry','raspberry','blackberry','peach','apricot','stone fruit','tropical','mango','passion','hibiscus','rose','lavender','black tea','tea','bright','juicy','sparkling','kenya','ethiopia','yirgacheffe','gesha','geisha'];
 const MED = ['milk chocolate','chocolate','cocoa','caramel','toffee','butterscotch','nut','nutty','hazelnut','almond','pecan','walnut','peanut','vanilla','brown sugar','honey','maple','cherry','plum','raisin','fig','date','biscuit','graham','brazil','colombia','balanced','smooth','creamy'];
 const DARK = ['smoky','smoke','roasty','bold','intense','molasses','tobacco','leather','cedar','earthy','spice','clove','licorice','bittersweet','burnt','charred','sumatra','full body','full-bodied'];
@@ -265,7 +290,8 @@ function guessRoast(raw){
     [/(light roast|blonde roast|roast\s*:?\s*light|filter roast|nordic)/,'light','printed “light roast”']];
   for (const [re,k] of printed){ const m = t.match(re); if (m) return {roast:k, src:'from the bag', why:`Found “${m[0].trim()}” on the label.`}; }
   const clean = t.replace(/dark (cherry|chocolate|fruit|sugar|berry|berries|plum|cocoa)/g,' $1 ');
-  const hit = list => { const h = list.filter(w => clean.includes(' '+w+' ') || clean.includes(' '+w+'s ') || (w.includes(' ') && clean.includes(w))); return h.filter(w => !h.some(o => o !== w && o.includes(w))); };
+  const ct = toks(clean);
+  const hit = list => { const h = list.filter(w => clean.includes(' '+w+' ') || clean.includes(' '+w+'s ') || hasPhrase(ct, w)); return h.filter(w => !h.some(o => o !== w && o.includes(w))); };
   const L = hit(LIGHT), M = hit(MED), D = hit(DARK);
   if (!L.length && !M.length && !D.length) return null;
   const sc = {light:L.length, medium:M.length+0.5, dark:D.length};
@@ -282,12 +308,13 @@ function bigLines(data){
   for (const l of (data.lines||[])){
     const ws = (l.words||[]).filter(w => (w.confidence||0) >= 60);
     if (!ws.length) continue;
-    const toks = ws.map(w => ({t:(w.text||'').replace(/[^A-Za-zÀ-ÿ'&-]/g,''), h:w.bbox ? w.bbox.y1-w.bbox.y0 : 0}))
+    const toks = ws.map(w => ({t:(w.text||'').replace(/[^A-Za-zÀ-ÿ'&-]/g,''), c:w.confidence||0, h:w.bbox ? w.bbox.y1-w.bbox.y0 : 0}))
       .filter(w => /[A-Za-zÀ-ÿ]{2}/.test(w.t) && !/\.(com|ca|net)|www/i.test(w.t));
     if (!toks.length || STOP.test(toks[0].t)) continue;
-    const keep = toks.filter(w => !DROP.test(w.t));
+    const capsLine = toks.some(w => w.t.length>=3 && w.t === w.t.toUpperCase());
+    const keep = toks.filter(w => !DROP.test(w.t) && !(capsLine && w.t !== w.t.toUpperCase()) && !(w.t.length<=2 && w.c<85));
     const letters = keep.map(w=>w.t).join('').length;
-    if (letters < 4 || keep.length > 4) continue;
+    if (letters < 4 || keep.length > 4 || keep.some(w => /[a-z][A-Z]/.test(w.t))) continue;
     out.push({t:keep.map(w=>w.t).join(' '), h:med(keep.map(w=>w.h)), y:l.bbox ? l.bbox.y0 : 0});
   }
   out.sort((a,b)=>b.h-a.h);
@@ -315,10 +342,13 @@ $('file').addEventListener('change', async e => {
     const r = await Tesseract.recognize(canvas, 'eng', {logger: m => { if (m.status === 'recognizing text') st.textContent = `Reading the label… ${Math.round(m.progress*100)}%`; }});
     const text = (r.data.text||'').trim();
     $('ocrbox').hidden = !text; $('ocr').textContent = text;
-    const names = bigLines(r.data);
-    const name = names.join(' · ');
-    const hit = name && findSaved(name);
-    if (hit){ Object.assign(S, {roast:hit.roast, g:hit.g, t:hit.t, name:hit.name, src:'saved'}); $('bwhy').textContent = ''; st.textContent = 'You\'ve dialled in this bag before, so your saved settings are loaded.'; }
+    const roaster = findRoaster(text);
+    const rk = toks(roaster);
+    let names = bigLines(r.data).filter(n => { const nt = toks(n); return !(rk.length && nt.every(w => rk.some(k => k===w || lev(k,w)<=1))); });
+    const name = [roaster, names[0]].filter(Boolean).join(' · ') || names.slice(0,2).join(' · ');
+    S.roaster = roaster;
+    const hit = findSaved(name) || matchSavedText(text);
+    if (hit){ Object.assign(S, {roast:hit.roast, g:hit.g, t:hit.t, name:hit.name, roaster:hit.roaster||roaster, src:'saved'}); $('bwhy').textContent = ''; st.textContent = `Recognised “${hit.name}” from your saved bags, so your settings are loaded.`; }
     else {
       const gr = guessRoast(text);
       S.name = name;
