@@ -75,6 +75,11 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
 .check{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .check button{display:flex;align-items:center;gap:10px;text-align:left;padding:10px 12px;line-height:1.25;font-size:14px;min-height:60px;background:var(--soft);border-color:transparent}
 .check svg{width:24px;height:24px;flex:none;color:var(--crema2)}
+.check button[aria-pressed=true]{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
+.check button[aria-pressed=true] svg{color:var(--btnink)}
+.check button[aria-pressed=true]:after{content:"✓";margin-left:auto;font-weight:700}
+.tweak{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tweak span{font-size:13px;padding:5px 11px;border-radius:999px;background:light-dark(#f6e6cf,#3a2a1c);color:var(--ink);white-space:nowrap}
 .row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .primary{background:var(--btn);color:var(--btnink);border-color:transparent;font-weight:600;flex:1}
 .saved button{width:100%;text-align:left;margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--soft);border-color:transparent}
@@ -132,6 +137,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
     <button data-f="sour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><ellipse cx="12" cy="13" rx="7" ry="6"/><path d="M12 7V4M9 13h6"/></svg>Sour or thin</button>
     <button data-f="bitter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-4 2-6 5-10z"/></svg>Harsh or bitter</button>
   </div>
+  <div class="tweak" id="tweak"></div>
   <div class="status" id="fb">Change one thing per shot, one step at a time.</div>
   <div class="row">
     <button class="primary" id="save">Save for this bag</button>
@@ -144,7 +150,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   <div id="savedList" class="meta">Nothing saved yet. Dial in a bag, then tap save.</div>
 </section>
 
-<p class="foot">Version 5. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
+<p class="foot">Version 6. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
 </main>
 <script>
 {
@@ -162,7 +168,7 @@ const IC = {
 const MODES = [['double','Double'],['single','Single'],['americano','Americano'],['cold','Cold brew']];
 const KEY = 'beandial.saved';
 let saved = []; try { saved = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) {}
-const S = {key:null, roast:'medium', mode:'double', g:0, t:0, name:'', roaster:'', src:'pick a roast'};
+const S = {last:null, key:null, roast:'medium', mode:'double', g:0, t:0, name:'', roaster:'', src:'pick a roast'};
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 
 function rec(){
@@ -221,6 +227,12 @@ function render(){
   $('roasts').innerHTML = ROASTS.map(([k,l]) => `<button aria-pressed="${k===S.roast}" data-r="${k}" style="--c:${COL[k]}"><i></i>${l.replace('-','‑')}</button>`).join('');
   $('modes').innerHTML = MODES.map(([k,l]) => `<button aria-pressed="${k===S.mode}" data-m="${k}">${IC[k]}${l}</button>`).join('');
   $('bsrc').textContent = S.src;
+  document.querySelectorAll('[data-f]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === S.last)));
+  const tw = [];
+  if (S.g) tw.push(`Grind ${Math.abs(S.g)} step${Math.abs(S.g)>1?'s':''} ${S.g<0?'finer':'coarser'}`);
+  const t0 = TEMPI[S.roast], t1 = clamp(t0+S.t,0,2);
+  if (t1 !== t0) tw.push(`Temp ${TN[t0]} → ${TN[t1]}`);
+  $('tweak').innerHTML = tw.length ? '<span>Your tweaks</span>' + tw.map(x => `<span>${x}</span>`).join('') : '';
   renderSaved();
 }
 
@@ -255,10 +267,10 @@ function findSaved(name){ const k = (name||'').trim().toLowerCase(); return k ? 
 
 document.addEventListener('click', e => {
   const r = e.target.closest('[data-r]'), m = e.target.closest('[data-m]'), f = e.target.closest('[data-f]');
-  if (r){ S.roast = r.dataset.r; S.g = 0; S.t = 0; if (S.src !== 'saved') S.src = 'you picked'; render(); }
+  if (r){ S.roast = r.dataset.r; S.g = 0; S.t = 0; S.last = null; if (S.src !== 'saved') S.src = 'you picked'; render(); }
   if (m){ S.mode = m.dataset.m; render(); }
   if (f){
-    const k = f.dataset.f, before = rec();
+    const k = f.dataset.f, before = rec(); S.last = k;
     if (k==='fast') S.g -= 1; if (k==='slow') S.g += 1;
     if (k==='sour') S.t = clamp(TEMPI[S.roast]+S.t+1,0,2) - TEMPI[S.roast];
     if (k==='bitter') S.t = clamp(TEMPI[S.roast]+S.t-1,0,2) - TEMPI[S.roast];
@@ -272,7 +284,7 @@ document.addEventListener('click', e => {
 });
 
 $('bedit').addEventListener('input', e => { S.name = e.target.value.trim(); $('bname').textContent = S.name || 'Your beans'; });
-$('reset').onclick = () => { S.g = 0; S.t = 0; $('fb').textContent = 'Back to the starting settings for this roast.'; render(); };
+$('reset').onclick = () => { S.g = 0; S.t = 0; S.last = null; $('fb').textContent = 'Back to the starting settings for this roast.'; render(); };
 
 $('save').onclick = () => {
   const name = S.name || $('bedit').value.trim();
