@@ -3,100 +3,122 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Bean Dial</title>
-<meta name="theme-color" content="#2a1a12">
+<title>Umang's Barista Center</title>
+<meta name="theme-color" content="#1c120d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Bean Dial">
+<meta name="apple-mobile-web-app-title" content="Barista Center">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: a calm barista standing next to you, precise numbers, no fuss
-   IDEA: the Arte Evo's own control panel: grind ring, three temperature lights, dose line
-   PICTURE: a large grind-ring dial (15 to 1, coarse to fine) with the pointer set, plus the MIN/MED/MAX lights
-   COLOUR and TYPE: brushed steel ground, espresso-brown ink, crema accent; Barlow Condensed numerals, DM Sans text
-   LAYOUT: one phone column: bag photo, bean card, drink switch, dial, steps, shot check, saved bags */
-:root{color-scheme:light dark;--bg:light-dark(#e7e8ea,#16110e);--panel:light-dark(#f6f6f7,#221a15);--ink:light-dark(#2a1a12,#f1e6da);--mute:light-dark(#6b5a50,#b9a596);--line:light-dark(#cfd0d4,#3a2e26);--crema:light-dark(#c98a3a,#e3ab5c);--brew:light-dark(#3b2417,#e3ab5c);--off:light-dark(#d6d7da,#3a2e26)}
+/* VOICE: Umang's own espresso bar, warm and confident, numbers you can act on
+   IDEA: the machine itself: a dark espresso header like the bar counter, a roast-colour scale, a steel gauge for the grind
+   PICTURE: the gauge-style grind dial with needle and the three temperature bars, large, under the drink picker
+   COLOUR and TYPE: espresso #1c120d, crema #e0a458, steel #eceae6; Sora titles, DM Sans text, Barlow Condensed numerals
+   LAYOUT: one phone column: header with scan, bean ticket, drink tiles, gauge, steps, shot check, saved bags */
+:root{color-scheme:light dark;--bg:light-dark(#eceae6,#120c09);--card:light-dark(#fbfaf8,#1f1612);--ink:light-dark(#22150f,#f3e9df);--mute:light-dark(#76665c,#b6a293);--line:light-dark(#e2ddd6,#33261f);--soft:light-dark(#f1ede8,#2a1e18);--esp:#1c120d;--crema:#e0a458;--crema2:light-dark(#b9772f,#e8b46d);--steel:light-dark(#d9d6d0,#3a2d25);--btn:light-dark(#1c120d,#e0a458);--btnink:light-dark(#f6ece2,#1c120d)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip}
-main{max-width:560px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-h1{font:700 34px/1.05 "Barlow Condensed",sans-serif;margin:0;text-wrap:balance}
-h2{font:600 20px/1.2 "Barlow Condensed",sans-serif;margin:0 0 10px;letter-spacing:.01em}
-.sub{color:var(--mute);margin:6px 0 18px;font-size:15px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
-.drop{display:flex;gap:14px;align-items:center}
-.thumb{width:84px;height:84px;border-radius:12px;background:var(--off);flex:none;object-fit:cover;display:grid;place-items:center;color:var(--mute);font-size:13px;text-align:center}
-button,.btn{font:500 16px "DM Sans",sans-serif;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 14px;cursor:pointer}
-button:focus-visible,.btn:focus-within,input:focus-visible{outline:3px solid var(--crema);outline-offset:2px}
-.primary{background:var(--brew);color:light-dark(#fff,#1a120d);border-color:transparent}
-.btn{display:inline-flex;align-items:center}.btn input{position:absolute;opacity:0;width:1px;height:1px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.hero{background:radial-gradient(120% 90% at 85% 0%,#4a2c1b 0%,#24160f 45%,#140c08 100%);color:#f6ece2;padding:calc(22px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 74px max(18px,env(safe-area-inset-left));position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;right:-60px;top:-40px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#f0c58a 0 18%,#c98a3a 30%,#6b3d1f 58%,transparent 60%);opacity:.22}
+.brand{display:flex;align-items:center;gap:12px;max-width:560px;margin:0 auto;position:relative;z-index:1}
+.crest{width:46px;height:46px;border-radius:14px;background:linear-gradient(145deg,#f0c58a,#b9772f);display:grid;place-items:center;color:#1c120d;font:700 24px Sora,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.5);flex:none}
+h1{font:700 26px/1.1 Sora,sans-serif;margin:0;letter-spacing:-.01em;text-wrap:balance}
+.tag{margin:3px 0 0;font-size:14px;color:#d9c6b4}
+main{max-width:560px;margin:-56px auto 0;padding:0 max(14px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));position:relative;z-index:2}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;margin-bottom:14px;box-shadow:0 1px 0 rgba(255,255,255,.04),0 10px 30px -18px rgba(40,20,10,.45)}
+h2{font:600 17px/1.2 Sora,sans-serif;margin:0 0 12px}
+.scan{display:flex;gap:14px;align-items:center}
+.thumb{width:78px;height:96px;border-radius:14px;background:var(--soft);flex:none;object-fit:cover;display:grid;place-items:center;color:var(--mute);border:1px dashed var(--steel)}
+.thumb svg{width:34px;height:34px;opacity:.7}
+.btn{position:relative;display:inline-flex;align-items:center;gap:8px;font:600 16px "DM Sans";min-height:48px;padding:0 18px;border-radius:999px;background:linear-gradient(180deg,#e9b46a,#c98a3a);color:#1c120d;cursor:pointer;box-shadow:0 6px 16px -6px rgba(201,138,58,.8),inset 0 1px 0 rgba(255,255,255,.45)}
+.btn input{position:absolute;opacity:0;width:1px;height:1px}
+.btn svg{width:20px;height:20px}
 .status{font-size:14px;color:var(--mute);margin-top:8px;min-height:20px}
-.bean b{font-size:18px}.bean .meta{color:var(--mute);font-size:14px}
-.chips,.seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.chips button{min-height:38px;font-size:14px;border-radius:999px;padding:0 12px}
-.chips button[aria-pressed=true],.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.seg{flex-wrap:nowrap;background:var(--off);padding:4px;border-radius:14px;gap:4px;margin:0 0 14px}
-.seg button{flex:1;border:0;background:transparent;font-size:15px;padding:0 6px;min-height:42px}
-.badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--off);color:var(--mute);margin-left:6px;vertical-align:2px}
-.panel{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;align-items:center}
-.dial svg{width:100%;height:auto;display:block}
-.read{font:700 64px/1 "Barlow Condensed",sans-serif;color:var(--brew)}
-.read small{display:block;font:500 14px "DM Sans";color:var(--mute);margin-top:4px}
-.lights{display:flex;flex-direction:column-reverse;gap:6px;margin:14px 0 4px;width:96px}
-.lights i{height:10px;border-radius:6px;background:var(--off);transition:background .3s}
-.lights i.on{background:var(--crema)}
-.tl{font:600 22px "Barlow Condensed";}
-.facts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
-.facts span{background:var(--off);border-radius:10px;padding:6px 10px;font-size:14px;white-space:nowrap}
-ol{padding-left:20px;margin:12px 0 0}li{margin:6px 0}
-.check{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
-.check button{font-size:14px;text-align:left;padding:8px 12px;line-height:1.3}
-.note{font-size:13px;color:var(--mute);margin-top:10px}
-.saved button{width:100%;text-align:left;margin-top:8px;display:flex;justify-content:space-between;gap:8px}
-.saved span{color:var(--mute);font-size:14px;white-space:nowrap}
-input[type=text]{font:16px "DM Sans";width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;margin-top:10px}
-@media (prefers-reduced-motion:no-preference){#ptr{transition:transform .6s cubic-bezier(.3,1.4,.5,1)}}
-@media(max-width:400px){.panel{grid-template-columns:1fr}.read{font-size:56px}}
+button{font:500 15px "DM Sans",sans-serif;min-height:44px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible,.btn:focus-within,input:focus-visible,summary:focus-visible{outline:3px solid var(--crema);outline-offset:2px}
+.ticket{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.ticket b{font:600 19px/1.25 Sora,sans-serif;display:block}
+.badge{font-size:12px;padding:4px 10px;border-radius:999px;background:var(--soft);color:var(--mute);white-space:nowrap;flex:none}
+.meta{color:var(--mute);font-size:14px;margin-top:4px}
+details{margin-top:6px}summary{cursor:pointer;color:var(--mute);font-size:14px}
+input[type=text]{font:16px "DM Sans";width:100%;min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:0 14px;margin-top:12px}
+.scale{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:14px}
+.scale button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 2px;border-radius:14px;font-size:12px;line-height:1.15;min-height:64px;background:transparent;border:1px solid transparent;color:var(--mute)}
+.scale i{width:100%;height:14px;border-radius:7px;background:var(--c);box-shadow:inset 0 -2px 0 rgba(0,0,0,.18)}
+.scale button[aria-pressed=true]{border-color:var(--crema2);background:var(--soft);color:var(--ink);font-weight:700}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.tiles button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:84px;border-radius:18px;background:var(--card);font-size:13px;font-weight:600;padding:8px 4px;box-shadow:0 6px 18px -14px rgba(40,20,10,.6)}
+.tiles svg{width:34px;height:34px;color:var(--crema2)}
+.tiles button[aria-pressed=true]{background:var(--esp);color:#f6ece2;border-color:var(--esp)}
+.tiles button[aria-pressed=true] svg{color:var(--crema)}
+.gauge{position:relative}
+.gauge svg{width:100%;height:auto;display:block}
+.readout{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:-6px}
+.big{font:700 76px/0.9 "Barlow Condensed",sans-serif;color:var(--ink)}
+.big small{display:block;font:500 14px "DM Sans";color:var(--mute);margin-top:8px}
+.temp{display:flex;align-items:center;gap:12px;background:var(--soft);border-radius:16px;padding:10px 14px}
+.lights{display:flex;flex-direction:column-reverse;gap:5px;width:46px}
+.lights i{height:8px;border-radius:5px;background:var(--steel);transition:background .3s}
+.lights i.on{background:var(--crema);box-shadow:0 0 10px rgba(224,164,88,.55)}
+.tl{font:700 26px/1 "Barlow Condensed";}
+.tl small{display:block;font:500 12px "DM Sans";color:var(--mute);margin-top:3px;max-width:130px}
+.facts{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 2px}
+.facts span{background:var(--soft);border-radius:999px;padding:6px 12px;font-size:13px;white-space:nowrap}
+ol{list-style:none;padding:0;margin:14px 0 0;counter-reset:s}
+ol li{counter-increment:s;position:relative;padding:0 0 14px 40px;font-size:15px}
+ol li:before{content:counter(s);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;background:var(--btn);color:var(--btnink);font:700 14px/26px "Barlow Condensed";text-align:center}
+ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;bottom:4px;width:1px;background:var(--line)}
+.check{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.check button{display:flex;align-items:center;gap:10px;text-align:left;padding:10px 12px;line-height:1.25;font-size:14px;min-height:60px;background:var(--soft);border-color:transparent}
+.check svg{width:24px;height:24px;flex:none;color:var(--crema2)}
+.row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.primary{background:var(--btn);color:var(--btnink);border-color:transparent;font-weight:600;flex:1}
+.saved button{width:100%;text-align:left;margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--soft);border-color:transparent}
+.saved span{color:var(--mute);font-size:13px;text-align:right}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;display:inline-block;margin-right:8px;vertical-align:-1px}
+.foot{font-size:12.5px;color:var(--mute);margin:6px 6px 0;line-height:1.5}
+@media (prefers-reduced-motion:no-preference){#ptr{transition:transform .7s cubic-bezier(.3,1.35,.5,1)}.card{animation:up .4s ease both}@keyframes up{from{opacity:0;transform:translateY(6px)}}}
+@media(max-width:370px){.big{font-size:64px}.tiles button{font-size:12px}.scale button{font-size:11px}}
 </style>
 </head>
 <body>
+<header class="hero">
+  <div class="brand">
+    <div class="crest" aria-hidden="true">U</div>
+    <div><h1>Umang's Barista Center</h1><p class="tag">Dial in every bag on the La Specialista Arte Evo</p></div>
+  </div>
+</header>
 <main>
-<h1>Bean Dial</h1>
-<p class="sub">Snap your bean bag and get starting settings for the De'Longhi La Specialista Arte Evo.</p>
-
 <section class="card">
-  <div class="drop">
-    <div class="thumb" id="thumb">No photo yet</div>
+  <div class="scan">
+    <div class="thumb" id="thumb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l1 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7z"/><path d="M5 7h14"/><ellipse cx="12" cy="14" rx="2.2" ry="3.2"/><path d="M12 11c-.6 1-.6 5 0 6"/></svg></div>
     <div>
-      <label class="btn primary">Photograph the bag<input id="file" type="file" accept="image/*"></label>
-      <div class="status" id="status">The front label works best: name, roaster, tasting notes.</div>
+      <label class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Scan a bag<input id="file" type="file" accept="image/*"></label>
+      <div class="status" id="status">Fill the photo with the front label, straight on.</div>
     </div>
   </div>
 </section>
 
-<section class="card bean" id="bean">
-  <b id="bname">Your beans</b><span class="badge" id="bsrc">pick a roast</span>
-  <div class="meta" id="bmeta">Roast level decides temperature and where the grind starts.</div>
+<section class="card" id="bean">
+  <div class="ticket"><b id="bname">Your beans</b><span class="badge" id="bsrc">pick a roast</span></div>
+  <div class="meta" id="bmeta">Roast level sets the temperature and where the grind starts.</div>
   <div class="meta" id="bwhy"></div>
-  <details id="ocrbox" hidden><summary class="meta">What it read</summary><div class="meta" id="ocr" style="white-space:pre-wrap"></div></details>
-  <input type="text" id="bedit" placeholder="Bag name (optional)" aria-label="Bag name">
-  <div class="chips" id="roasts" role="group" aria-label="Roast level"></div>
+  <details id="ocrbox" hidden><summary>What it read</summary><div class="meta" id="ocr" style="white-space:pre-wrap"></div></details>
+  <input type="text" id="bedit" placeholder="Name this bag, e.g. De Mello · Dancing Goats" aria-label="Bag name">
+  <div class="scale" id="roasts" role="group" aria-label="Roast level"></div>
 </section>
 
-<div class="seg" id="modes" role="group" aria-label="Drink"></div>
+<div class="tiles" id="modes" role="group" aria-label="Drink"></div>
 
 <section class="card">
-  <div class="panel">
-    <div class="dial"><svg id="dial" viewBox="0 0 320 196" role="img" aria-label="Grind dial"></svg></div>
-    <div>
-      <div class="read" id="grind">8<small id="grange">Grind · try 7–9</small></div>
-      <div class="lights" id="lights" aria-hidden="true"><i></i><i></i><i></i></div>
-      <div class="tl" id="temp">MED</div>
-      <div class="note" id="tnote" style="margin-top:2px"></div>
-    </div>
+  <div class="gauge"><svg id="dial" viewBox="0 0 320 186" role="img" aria-label="Grind dial"></svg></div>
+  <div class="readout">
+    <div class="big" id="grind">8<small id="grange">Grind setting</small></div>
+    <div class="temp"><div class="lights" id="lights" aria-hidden="true"><i></i><i></i><i></i></div><div class="tl" id="tlbox"><span id="temp">MED</span><small id="tnote"></small></div></div>
   </div>
   <div class="facts" id="facts"></div>
   <ol id="steps"></ol>
@@ -105,32 +127,38 @@ input[type=text]{font:16px "DM Sans";width:100%;min-height:44px;border-radius:12
 <section class="card">
   <h2>How did the shot run?</h2>
   <div class="check">
-    <button data-f="fast">Runny, done fast, pale crema</button>
-    <button data-f="slow">Drips, slow, very dark crema</button>
-    <button data-f="sour">Tastes sour or thin</button>
-    <button data-f="bitter">Tastes harsh or bitter</button>
+    <button data-f="fast"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 3v18M12 3v18M16 3v18"/></svg>Runny, fast, pale crema</button>
+    <button data-f="slow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v5"/><path d="M12 12c-2 3-2 5 0 5s2-2 0-5z"/><circle cx="12" cy="21" r=".6"/></svg>Drips, slow, very dark</button>
+    <button data-f="sour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><ellipse cx="12" cy="13" rx="7" ry="6"/><path d="M12 7V4M9 13h6"/></svg>Sour or thin</button>
+    <button data-f="bitter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-4 2-6 5-10z"/></svg>Harsh or bitter</button>
   </div>
   <div class="status" id="fb">Change one thing per shot, one step at a time.</div>
-  <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-    <button class="primary" id="save">Save settings for this bag</button>
-    <button id="reset">Reset to start</button>
+  <div class="row">
+    <button class="primary" id="save">Save for this bag</button>
+    <button id="reset">Reset</button>
   </div>
 </section>
 
 <section class="card saved" id="savedCard">
-  <h2>Your dialled-in bags</h2>
-  <div id="savedList" class="note">Nothing saved yet. Dial in a bag, then tap save.</div>
+  <h2>Dialled-in bags</h2>
+  <div id="savedList" class="meta">Nothing saved yet. Dial in a bag, then tap save.</div>
 </section>
 
-<p class="note">Version 4. Tip: to fix a saved bag's name, edit the name box and tap save (it renames it), or tap ✕ to delete it. Once a bag's name and roast are right, save it, and future scans will recognise it even from a blurry photo. Your saved bags live on this phone only. Starting points follow the Arte Evo manual (15 grind settings, factory default 9; MIN for dark, MED for medium-dark, MAX for light-medium roasts; fill to the dose line) plus common barista practice. Every bean is different, so trust the shot check.</p>
+<p class="foot">Version 5. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
 </main>
 <script>
 {
 const $ = id => document.getElementById(id);
-const ROASTS = [['light','Light'],['light-medium','Light-medium'],['medium','Medium'],['medium-dark','Medium-dark'],['dark','Dark']];
+const ROASTS = [['light','Light'],['light-medium','Light-med'],['medium','Medium'],['medium-dark','Med-dark'],['dark','Dark']];
 const BASE = {light:6,'light-medium':7,medium:8,'medium-dark':9,dark:10};
 const TEMPI = {light:2,'light-medium':2,medium:1,'medium-dark':1,dark:0};
 const TN = ['MIN','MED','MAX'];
+const COL = {light:'#c79a64','light-medium':'#a8703f',medium:'#7f4b27','medium-dark':'#5a321a',dark:'#33190c'};
+const IC = {
+ double:'<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18h12v6a6 6 0 0 1-12 0z"/><path d="M17 20h2a2 2 0 0 1 0 4h-2"/><path d="M21 18h12v6a6 6 0 0 1-12 0z" opacity=".55"/><path d="M8 13c0-2 2-2 2-4M26 13c0-2 2-2 2-4"/></svg>',
+ single:'<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 18h14v7a7 7 0 0 1-14 0z"/><path d="M26 20h3a2.5 2.5 0 0 1 0 5h-3"/><path d="M17 13c0-2 2-2 2-4"/><path d="M9 34h20"/></svg>',
+ americano:'<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 12h18l-2 22H12z"/><path d="M11 19h16"/><path d="M28 17h3a3 3 0 0 1 0 6h-2.5"/><path d="M16 8c0-2 2-2 2-4M22 8c0-2 2-2 2-4"/></svg>',
+ cold:'<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 8h18l-3 26H14z"/><rect x="15" y="15" width="5" height="5" rx="1"/><rect x="20" y="21" width="5" height="5" rx="1"/><path d="M24 4l-2 10"/></svg>'};
 const MODES = [['double','Double'],['single','Single'],['americano','Americano'],['cold','Cold brew']];
 const KEY = 'beandial.saved';
 let saved = []; try { saved = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) {}
@@ -160,19 +188,22 @@ function rec(){
 }
 
 function dial(v){
-  const cx=160, cy=172, r=128, P=Math.PI;
+  const cx=160, cy=166, r=118, P=Math.PI;
   const pt = (val, rad) => { const a = P*(val-1)/14; return [cx + rad*Math.cos(a), cy - rad*Math.sin(a)]; };
   const arc = (a1, a2, rad) => { const [x1,y1]=pt(a1,rad),[x2,y2]=pt(a2,rad); return `M${x1.toFixed(1)} ${y1.toFixed(1)} A${rad} ${rad} 0 0 0 ${x2.toFixed(1)} ${y2.toFixed(1)}`; };
-  let s = `<path d="${arc(1,15,r)}" fill="none" stroke="var(--off)" stroke-width="16" stroke-linecap="round"/>`;
-  s += `<path d="${arc(clamp(v-1,1,15),clamp(v+1,1,15),r)}" fill="none" stroke="var(--crema)" stroke-width="16" stroke-linecap="round" opacity=".55"/>`;
+  let s = `<defs><linearGradient id="trk" x1="0" x2="1"><stop offset="0" stop-color="#5a321a"/><stop offset="1" stop-color="#e0a458"/></linearGradient></defs>`;
+  s += `<path d="${arc(1,15,r+16)}" fill="none" stroke="var(--steel)" stroke-width="3" opacity=".8"/>`;
+  s += `<path d="${arc(1,15,r)}" fill="none" stroke="url(#trk)" stroke-width="12" stroke-linecap="round" opacity=".28"/>`;
+  s += `<path d="${arc(clamp(v-1,1,15),clamp(v+1,1,15),r)}" fill="none" stroke="var(--crema)" stroke-width="12" stroke-linecap="round"/>`;
   for (let i=1;i<=15;i++){
-    const [x1,y1]=pt(i,r-14),[x2,y2]=pt(i,r-(i%2?24:20)),[tx,ty]=pt(i,r-38);
-    s += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="var(--mute)" stroke-width="${i===v?2.5:1.2}"/>`;
-    if (i%2 || i===v) s += `<text x="${tx.toFixed(1)}" y="${(ty+5).toFixed(1)}" text-anchor="middle" font-family="Barlow Condensed" font-weight="${i===v?700:500}" font-size="${i===v?20:15}" fill="${i===v?'var(--brew)':'var(--mute)'}">${i}</text>`;
+    const [x1,y1]=pt(i,r-12),[x2,y2]=pt(i,r-(i%2?24:19)),[tx,ty]=pt(i,r-38);
+    s += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${i===v?'var(--crema2)':'var(--mute)'}" stroke-width="${i===v?3:1.3}" stroke-linecap="round"/>`;
+    if (i%2 || i===v) s += `<text x="${tx.toFixed(1)}" y="${(ty+5).toFixed(1)}" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="${i===v?700:500}" font-size="${i===v?20:14}" fill="${i===v?'var(--ink)':'var(--mute)'}">${i}</text>`;
   }
-  s += `<text x="20" y="192" font-size="12" fill="var(--mute)" font-family="DM Sans">Coarse</text><text x="300" y="192" text-anchor="end" font-size="12" fill="var(--mute)" font-family="DM Sans">Fine</text>`;
+  s += `<text x="${cx-r-6}" y="184" font-size="12" fill="var(--mute)" font-family="DM Sans,sans-serif">Coarse</text><text x="${cx+r+6}" y="184" text-anchor="end" font-size="12" fill="var(--mute)" font-family="DM Sans,sans-serif">Fine</text>`;
   const deg = 180*(v-1)/14;
-  s += `<g id="ptr" style="transform-origin:${cx}px ${cy}px;transform:rotate(${(-deg).toFixed(1)}deg)"><line x1="${cx}" y1="${cy}" x2="${cx+r-50}" y2="${cy}" stroke="var(--brew)" stroke-width="5" stroke-linecap="round"/></g><circle cx="${cx}" cy="${cy}" r="11" fill="var(--brew)"/><circle cx="${cx}" cy="${cy}" r="4" fill="var(--crema)"/>`;
+  s += `<g id="ptr" style="transform-origin:${cx}px ${cy}px;transform:rotate(${(-deg).toFixed(1)}deg)"><path d="M${cx} ${cy-5} L${cx+r-48} ${cy-1.2} L${cx+r-48} ${cy+1.2} L${cx} ${cy+5} Z" fill="var(--ink)"/></g>`;
+  s += `<circle cx="${cx}" cy="${cy}" r="14" fill="var(--ink)"/><circle cx="${cx}" cy="${cy}" r="6" fill="var(--crema)"/>`;
   $('dial').innerHTML = s;
 }
 
@@ -180,15 +211,15 @@ function render(){
   const R = rec();
   dial(R.g);
   $('grind').firstChild.nodeValue = R.g;
-  $('grange').textContent = `Grind · start here, range ${R.range}`;
+  $('grange').textContent = `Grind setting · try ${R.range}`;
   const cold = S.mode === 'cold';
   [...$('lights').children].forEach((el,i) => el.classList.toggle('on', !cold && i <= R.ti));
   $('temp').textContent = cold ? 'Room temp' : TN[R.ti];
   $('tnote').textContent = cold ? 'Cold Brew skips heat, so the temperature button doesn\'t apply.' : (S.t ? `Adjusted from ${TN[TEMPI[S.roast]]} by your shot check` : `Manual match for ${S.roast.replace('-',' ')} beans`);
   $('facts').innerHTML = [R.fn, R.filter, R.vol, R.time].map(x => `<span>${x}</span>`).join('');
   $('steps').innerHTML = R.steps.map(x => `<li>${x}</li>`).join('');
-  $('roasts').innerHTML = ROASTS.map(([k,l]) => `<button aria-pressed="${k===S.roast}" data-r="${k}">${l}</button>`).join('');
-  $('modes').innerHTML = MODES.map(([k,l]) => `<button aria-pressed="${k===S.mode}" data-m="${k}">${l}</button>`).join('');
+  $('roasts').innerHTML = ROASTS.map(([k,l]) => `<button aria-pressed="${k===S.roast}" data-r="${k}" style="--c:${COL[k]}"><i></i>${l.replace('-','‑')}</button>`).join('');
+  $('modes').innerHTML = MODES.map(([k,l]) => `<button aria-pressed="${k===S.mode}" data-m="${k}">${IC[k]}${l}</button>`).join('');
   $('bsrc').textContent = S.src;
   renderSaved();
 }
@@ -199,7 +230,7 @@ function renderSaved(){
   L.innerHTML = '';
   saved.forEach((b, i) => {
     const bt = document.createElement('button');
-    const n = document.createElement('b'); n.textContent = b.name || 'Unnamed bag';
+    const n = document.createElement('b'); const dt = document.createElement('i'); dt.className = 'dot'; dt.style.background = COL[b.roast] || '#7f4b27'; n.append(dt, document.createTextNode(b.name || 'Unnamed bag'));
     const sp = document.createElement('span'); sp.textContent = `${b.roast} · grind ${BASE[b.roast]+b.g} · ${TN[clamp(TEMPI[b.roast]+b.t,0,2)]}`;
     const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;align-items:stretch';
     const del = document.createElement('button'); del.textContent = '✕'; del.setAttribute('aria-label', 'Delete ' + (b.name||'bag')); del.style.cssText = 'width:44px;flex:none;margin-top:8px;padding:0;justify-content:center';
