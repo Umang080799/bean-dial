@@ -274,15 +274,30 @@ function guessRoast(raw){
   const words = (top==='light'?L:top==='dark'?D:M).slice(0,4).join(', ');
   return {roast, src:'estimated', why:`No roast printed, so it's estimated from: ${words}.`};
 }
+const STOP = /^(producer|region|origin|varietal|variety|process|processing|altitude|elevation|tasting|notes?|farm|roast(ed)?|date|best|net|weight|whole|bean|beans|grind|lot|harvest|masl|importer)$/i;
+const DROP = /^(coffee|roasters?|roastery|torr[eé]facteur|company|co|inc|ltd|est|since|the)$/i;
 function bigLines(data){
-  const lines = (data.lines||[]).map(l => ({t:(l.text||'').trim().replace(/\s+/g,' '), h:(l.bbox? l.bbox.y1-l.bbox.y0 : 0), c:l.confidence||0}))
-    .filter(l => l.c > 55 && /[A-Za-z]{3}/.test(l.t) && (l.t.match(/[A-Za-z ]/g)||[]).length / l.t.length > .8 && !/\.com|www|\d{2,}g/i.test(l.t));
-  lines.sort((a,b)=>b.h-a.h);
-  return lines.slice(0,2).map(l => l.t.replace(/\b([A-Z])([A-Z]+)\b/g,(m,a,b)=>a+b.toLowerCase()));
+  const med = a => { const b = [...a].sort((x,y)=>x-y); return b[Math.floor(b.length/2)] || 0; };
+  const out = [];
+  for (const l of (data.lines||[])){
+    const ws = (l.words||[]).filter(w => (w.confidence||0) >= 60);
+    if (!ws.length) continue;
+    const toks = ws.map(w => ({t:(w.text||'').replace(/[^A-Za-zÀ-ÿ'&-]/g,''), h:w.bbox ? w.bbox.y1-w.bbox.y0 : 0}))
+      .filter(w => /[A-Za-zÀ-ÿ]{2}/.test(w.t) && !/\.(com|ca|net)|www/i.test(w.t));
+    if (!toks.length || STOP.test(toks[0].t)) continue;
+    const keep = toks.filter(w => !DROP.test(w.t));
+    const letters = keep.map(w=>w.t).join('').length;
+    if (letters < 4 || keep.length > 4) continue;
+    out.push({t:keep.map(w=>w.t).join(' '), h:med(keep.map(w=>w.h)), y:l.bbox ? l.bbox.y0 : 0});
+  }
+  out.sort((a,b)=>b.h-a.h);
+  const top = out.filter((l,i,a) => a.findIndex(x => x.t.toLowerCase()===l.t.toLowerCase())===i).slice(0,2);
+  if (top.length === 2 && top[1].h < top[0].h*0.35) top.pop();
+  return top.sort((a,b)=>a.y-b.y).map(l => l.t.toLowerCase().replace(/(^|[\s'-])([a-zà-ÿ])/g,(m,a,b)=>a+b.toUpperCase()));
 }
 async function prep(file){
   const img = await createImageBitmap(file);
-  const k = Math.min(1, 1800 / Math.max(img.width, img.height));
+  const k = Math.min(1.5, 2400 / Math.max(img.width, img.height));
   const c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
   const x = c.getContext('2d'); x.filter = 'grayscale(1) contrast(1.35)'; x.drawImage(img, 0, 0, c.width, c.height);
   return c;
@@ -301,13 +316,13 @@ $('file').addEventListener('change', async e => {
     const text = (r.data.text||'').trim();
     $('ocrbox').hidden = !text; $('ocr').textContent = text;
     const names = bigLines(r.data);
-    const name = names.length ? names.reverse().join(' · ') : '';
+    const name = names.join(' · ');
     const hit = name && findSaved(name);
     if (hit){ Object.assign(S, {roast:hit.roast, g:hit.g, t:hit.t, name:hit.name, src:'saved'}); $('bwhy').textContent = ''; st.textContent = 'You\'ve dialled in this bag before, so your saved settings are loaded.'; }
     else {
       const gr = guessRoast(text);
-      if (name) S.name = name;
-      if (gr){ Object.assign(S, {roast:gr.roast, g:0, t:0, src:gr.src}); $('bwhy').textContent = gr.why; st.textContent = 'Done. Check the name and roast, and fix either if it looks wrong.'; }
+      S.name = name;
+      if (gr){ Object.assign(S, {roast:gr.roast, g:0, t:0, src:gr.src}); $('bwhy').textContent = gr.why; st.textContent = name ? 'Done. Check the name and roast, and fix either if it looks wrong.' : 'Got the roast, but couldn\'t read a clear name. Type it in the box below.'; }
       else { $('bwhy').textContent = ''; st.textContent = text ? 'Read the label but found no roast or tasting notes. Pick the roast below.' : 'Couldn\'t read any text. Try a flat, well-lit, close photo of the front label.'; }
     }
     $('bname').textContent = S.name || 'Your beans'; $('bedit').value = S.name || '';
