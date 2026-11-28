@@ -150,7 +150,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   <div id="savedList" class="meta">Nothing saved yet. Dial in a bag, then tap save.</div>
 </section>
 
-<p class="foot">Version 8. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
+<p class="foot">Version 9. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
 </main>
 <script>
 {
@@ -160,6 +160,7 @@ const BASE = {light:6,'light-medium':7,medium:8,'medium-dark':9,dark:10};
 const TEMPI = {light:2,'light-medium':2,medium:1,'medium-dark':1,dark:0};
 const TN = ['MIN','MED','MAX'];
 const COL = {light:'#c79a64','light-medium':'#a8703f',medium:'#7f4b27','medium-dark':'#5a321a',dark:'#33190c'};
+const THUMB_EMPTY = '<div class="thumb" id="thumb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l1 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7z"/><path d="M5 7h14"/><ellipse cx="12" cy="14" rx="2.2" ry="3.2"/><path d="M12 11c-.6 1-.6 5 0 6"/></svg></div>';
 const IC = {
  double:'<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18h12v6a6 6 0 0 1-12 0z"/><path d="M17 20h2a2 2 0 0 1 0 4h-2"/><path d="M21 18h12v6a6 6 0 0 1-12 0z" opacity=".55"/><path d="M8 13c0-2 2-2 2-4M26 13c0-2 2-2 2-4"/></svg>',
  single:'<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 18h14v7a7 7 0 0 1-14 0z"/><path d="M26 20h3a2.5 2.5 0 0 1 0 5h-3"/><path d="M17 13c0-2 2-2 2-4"/><path d="M9 34h20"/></svg>',
@@ -247,7 +248,7 @@ function renderSaved(){
     const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;align-items:stretch';
     const del = document.createElement('button'); del.textContent = '✕'; del.setAttribute('aria-label', 'Delete ' + (b.name||'bag')); del.style.cssText = 'width:44px;flex:none;margin-top:8px;padding:0;justify-content:center';
     del.onclick = () => { if (del.dataset.armed){ saved.splice(i,1); try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {} if ((S.key||'') === b.name) S.key = null; renderSaved(); } else { del.dataset.armed = '1'; del.textContent = 'Delete?'; del.style.width = 'auto'; del.style.padding = '0 10px'; setTimeout(() => { if (del.isConnected){ delete del.dataset.armed; del.textContent = '✕'; del.style.width = '44px'; del.style.padding = '0'; } }, 3000); } };
-    bt.append(n, sp); bt.onclick = () => { Object.assign(S, {key:b.name, roast:b.roast, g:b.g, t:b.t, name:b.name, roaster:b.roaster||'', src:'saved'}); $('bname').textContent = b.name; $('bmeta').textContent = b.roaster || ''; $('bwhy').textContent = ''; $('bedit').value = b.name; render(); window.scrollTo({top:0,behavior:'smooth'}); };
+    bt.append(n, sp); bt.onclick = () => { $('thumb').outerHTML = THUMB_EMPTY; $('ocrbox').hidden = true; $('ocr').textContent = ''; $('status').textContent = `Loaded “${b.name}” from your saved bags.`; Object.assign(S, {key:b.name, roast:b.roast, g:b.g, t:b.t, name:b.name, roaster:b.roaster||'', src:'saved'}); $('bname').textContent = b.name; $('bmeta').textContent = b.roaster || ''; $('bwhy').textContent = ''; $('bedit').value = b.name; render(); window.scrollTo({top:0,behavior:'smooth'}); };
     row.append(bt, del); L.appendChild(row);
   });
 }
@@ -306,10 +307,14 @@ async function shrink(file){
   return new Promise(res => c.toBlob(res, 'image/jpeg', .85));
 }
 
-function loadTess(){
-  if (window.Tesseract) return Promise.resolve();
-  return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+let TESS_LOCAL = false;
+function loadScript(src){ return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = src; sc.onload = res; sc.onerror = () => { sc.remove(); rej(); }; document.head.appendChild(sc); }); }
+async function loadTess(){
+  if (window.Tesseract) return;
+  try { await loadScript('vendor/tesseract.min.js'); TESS_LOCAL = true; }
+  catch (e) { await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'); }
 }
+const abs = p => new URL(p, location.href).href;
 function lev(a,b){ if (Math.abs(a.length-b.length)>2) return 9; const d=[...Array(b.length+1).keys()]; for (let i=1;i<=a.length;i++){ let p=d[0]; d[0]=i; for (let j=1;j<=b.length;j++){ const t=d[j]; d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1)); p=t; } } return d[b.length]; }
 const tol = w => w.length >= 8 ? 2 : w.length >= 5 ? 1 : 0;
 function toks(text){ return text.toLowerCase().replace(/0/g,'o').replace(/[^a-zà-ÿ\s]/g,' ').split(/\s+/).filter(w=>w.length>1); }
@@ -358,8 +363,8 @@ function bigLines(data){
   for (const l of (data.lines||[])){
     const ws = (l.words||[]).filter(w => (w.confidence||0) >= 60);
     if (!ws.length) continue;
-    const toks = ws.map(w => ({t:(w.text||'').replace(/[^A-Za-zÀ-ÿ'&-]/g,''), c:w.confidence||0, h:w.bbox ? w.bbox.y1-w.bbox.y0 : 0}))
-      .filter(w => /[A-Za-zÀ-ÿ]{2}/.test(w.t) && !/\.(com|ca|net)|www/i.test(w.t));
+    const toks = ws.filter(w => !/(\.|^)(com|ca|net|org|co)\b|www|https?|@/i.test(w.text||'')).map(w => ({t:(w.text||'').replace(/[^A-Za-zÀ-ÿ'&-]/g,''), c:w.confidence||0, h:w.bbox ? w.bbox.y1-w.bbox.y0 : 0}))
+      .filter(w => /[A-Za-zÀ-ÿ]{2}/.test(w.t) && !/(com|net)$/i.test(w.t.length > 8 ? w.t : ''));
     if (!toks.length || STOP.test(toks[0].t)) continue;
     const capsLine = toks.some(w => w.t.length>=3 && w.t === w.t.toUpperCase());
     const keep = toks.filter(w => !DROP.test(w.t) && !(capsLine && w.t !== w.t.toUpperCase()) && !(w.t.length<=2 && w.c<85));
@@ -414,7 +419,7 @@ $('file').addEventListener('change', async e => {
     await loadTess();
     const views = await prep(file);
     let pct = 0;
-    const worker = await Tesseract.createWorker('eng', 1, {logger: m => { if (m.status === 'recognizing text') st.textContent = `Reading the label${pct ? ' up close' : ''}… ${Math.round(m.progress*100)}%`; }});
+    const worker = await Tesseract.createWorker('eng', 1, {...(TESS_LOCAL ? {workerPath:abs('vendor/worker.min.js'), corePath:abs('vendor/core'), langPath:abs('vendor/lang')} : {}), logger: m => { if (m.status === 'recognizing text') st.textContent = `Reading the label${pct ? ' up close' : ''}… ${Math.round(m.progress*100)}%`; }});
     let text = '', firstData = null, names = [];
     try {
       for (const v of views){
@@ -432,7 +437,7 @@ $('file').addEventListener('change', async e => {
     $('ocrbox').hidden = !text; $('ocr').textContent = text;
     const roaster = findRoaster(text);
     const rk = toks(roaster);
-    names = names.filter(n => { const nt = toks(n); return !(rk.length && nt.every(w => rk.some(k => k===w || lev(k,w)<=1))); });
+    const rj = rk.join(''); names = names.filter(n => { const nt = toks(n); return !(rk.length && (nt.every(w => rk.some(k => k===w || lev(k,w)<=1)) || (rj.length >= 5 && nt.join('').includes(rj)))); });
     const name = [roaster, names[0]].filter(Boolean).join(' · ') || names.slice(0,2).join(' · ');
     S.roaster = roaster;
     const hit = findSaved(name) || matchSavedText(text);
