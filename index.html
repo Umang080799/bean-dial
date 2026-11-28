@@ -150,7 +150,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   <div id="savedList" class="meta">Nothing saved yet. Dial in a bag, then tap save.</div>
 </section>
 
-<p class="foot">Version 7. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
+<p class="foot">Version 8. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
 </main>
 <script>
 {
@@ -336,6 +336,9 @@ function guessRoast(raw){
     [/(medium roast|roast\s*:?\s*medium)/,'medium','printed “medium roast”'],
     [/(light roast|blonde roast|roast\s*:?\s*light|filter roast|nordic)/,'light','printed “light roast”']];
   for (const [re,k] of printed){ const m = t.match(re); if (m) return {roast:k, src:'from the bag', why:`Found “${m[0].trim()}” on the label.`}; }
+  const tt = toks(t);
+  const FZ = [['light medium','light-medium'],['medium light','light-medium'],['medium dark','medium-dark'],['french roast','dark'],['italian roast','dark'],['dark roast','dark'],['espresso roast','dark'],['medium roast','medium'],['light roast','light'],['blonde roast','light']];
+  for (const [ph,k] of FZ) if (hasPhrase(tt, ph)) return {roast:k, src:'from the bag', why:`Found “${ph}” on the label.`};
   const clean = t.replace(/dark (cherry|chocolate|fruit|sugar|berry|berries|plum|cocoa)/g,' $1 ');
   const ct = toks(clean);
   const hit = list => { const h = list.filter(w => clean.includes(' '+w+' ') || clean.includes(' '+w+'s ') || hasPhrase(ct, w)); return h.filter(w => !h.some(o => o !== w && o.includes(w))); };
@@ -369,12 +372,37 @@ function bigLines(data){
   if (top.length === 2 && top[1].h < top[0].h*0.35) top.pop();
   return top.sort((a,b)=>a.y-b.y).map(l => l.t.toLowerCase().replace(/(^|[\s'-])([a-zà-ÿ])/g,(m,a,b)=>a+b.toUpperCase()));
 }
+function adaptive(c){
+  // local-contrast threshold: each pixel is compared with its neighbourhood, so text on kraft or coloured bags survives
+  const W = c.width, H = c.height, x = c.getContext('2d', {willReadFrequently:true});
+  const im = x.getImageData(0, 0, W, H), d = im.data, g = new Uint8Array(W*H);
+  for (let i=0, j=0; i<g.length; i++, j+=4) g[i] = (d[j]*299 + d[j+1]*587 + d[j+2]*114) / 1000;
+  const I = new Uint32Array((W+1)*(H+1));
+  for (let y=1; y<=H; y++){ let row = 0; for (let xx=1; xx<=W; xx++){ row += g[(y-1)*W + xx-1]; I[y*(W+1)+xx] = I[(y-1)*(W+1)+xx] + row; } }
+  const r = Math.max(7, Math.floor(Math.max(W,H)/80));
+  for (let y=0; y<H; y++){
+    const y0 = Math.max(0, y-r), y1 = Math.min(H, y+r+1);
+    for (let xx=0; xx<W; xx++){
+      const x0 = Math.max(0, xx-r), x1 = Math.min(W, xx+r+1);
+      const sum = I[y1*(W+1)+x1] - I[y0*(W+1)+x1] - I[y1*(W+1)+x0] + I[y0*(W+1)+x0];
+      const v = g[y*W+xx] < (sum/((y1-y0)*(x1-x0)))*0.88 ? 0 : 255, j = (y*W+xx)*4;
+      d[j] = d[j+1] = d[j+2] = v; d[j+3] = 255;
+    }
+  }
+  x.putImageData(im, 0, 0); return c;
+}
 async function prep(file){
   const img = await createImageBitmap(file);
-  const k = Math.min(1.5, 2400 / Math.max(img.width, img.height));
-  const c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
-  const x = c.getContext('2d'); x.filter = 'grayscale(1) contrast(1.35)'; x.drawImage(img, 0, 0, c.width, c.height);
-  return c;
+  const view = (x0, y0, x1, y1, target, filter) => {
+    const sw = img.width*(x1-x0), sh = img.height*(y1-y0), k = Math.min(3, target / Math.max(sw, sh));
+    const c = document.createElement('canvas'); c.width = Math.round(sw*k); c.height = Math.round(sh*k);
+    const x = c.getContext('2d', {willReadFrequently:true}); if (filter) x.filter = filter; x.drawImage(img, img.width*x0, img.height*y0, sw, sh, 0, 0, c.width, c.height);
+    return c;
+  };
+  return [
+    {make:() => adaptive(view(0,0,1,1,2200)), psm:'11'},
+    {make:() => adaptive(view(.12,.08,.88,.92,2600)), psm:'11'},
+    {make:() => view(0,0,1,1,2400,'grayscale(1) contrast(1.35)'), psm:'3'}];
 }
 $('file').addEventListener('change', async e => {
   const file = e.target.files[0]; if (!file) return;
@@ -384,14 +412,27 @@ $('file').addEventListener('change', async e => {
   try {
     st.textContent = 'Loading the label reader (first time needs internet)…';
     await loadTess();
-    const canvas = await prep(file);
-    st.textContent = 'Reading the label…';
-    const r = await Tesseract.recognize(canvas, 'eng', {logger: m => { if (m.status === 'recognizing text') st.textContent = `Reading the label… ${Math.round(m.progress*100)}%`; }});
-    const text = (r.data.text||'').trim();
+    const views = await prep(file);
+    let pct = 0;
+    const worker = await Tesseract.createWorker('eng', 1, {logger: m => { if (m.status === 'recognizing text') st.textContent = `Reading the label${pct ? ' up close' : ''}… ${Math.round(m.progress*100)}%`; }});
+    let text = '', firstData = null, names = [];
+    try {
+      for (const v of views){
+        await worker.setParameters({tessedit_pageseg_mode: v.psm});
+        const r = await worker.recognize(v.make());
+        text += '\n' + (r.data.text || '');
+        if (!firstData) firstData = r.data;
+        if (!names.length) names = bigLines(r.data);
+        pct++;
+        const g = guessRoast(text);
+        if (g && g.src === 'from the bag' && (names.length || findRoaster(text))) break;
+      }
+    } finally { worker.terminate(); }
+    text = text.trim();
     $('ocrbox').hidden = !text; $('ocr').textContent = text;
     const roaster = findRoaster(text);
     const rk = toks(roaster);
-    let names = bigLines(r.data).filter(n => { const nt = toks(n); return !(rk.length && nt.every(w => rk.some(k => k===w || lev(k,w)<=1))); });
+    names = names.filter(n => { const nt = toks(n); return !(rk.length && nt.every(w => rk.some(k => k===w || lev(k,w)<=1))); });
     const name = [roaster, names[0]].filter(Boolean).join(' · ') || names.slice(0,2).join(' · ');
     S.roaster = roaster;
     const hit = findSaved(name) || matchSavedText(text);
@@ -401,7 +442,7 @@ $('file').addEventListener('change', async e => {
       const gr = guessRoast(text);
       S.name = name;
       if (gr){ Object.assign(S, {roast:gr.roast, g:0, t:0, src:gr.src}); $('bwhy').textContent = gr.why; st.textContent = name ? 'Done. Check the name and roast, and fix either if it looks wrong.' : 'Got the roast, but couldn\'t read a clear name. Type it in the box below.'; }
-      else { $('bwhy').textContent = ''; st.textContent = text ? 'Read the label but found no roast or tasting notes. Pick the roast below.' : 'Couldn\'t read any text. Try a flat, well-lit, close photo of the front label.'; }
+      else { S.src = 'pick a roast'; $('bwhy').textContent = ''; st.textContent = text ? 'Read the label but found no roast or tasting notes. Pick the roast below.' : 'Couldn\'t read any text. Try a flat, well-lit, close photo of the front label.'; }
     }
     $('bname').textContent = S.name || 'Your beans'; $('bedit').value = S.name || '';
     $('bmeta').textContent = '';
