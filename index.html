@@ -80,6 +80,17 @@ input[type=text]{font:16px "DM Sans";width:100%;min-height:46px;border-radius:14
 .lights i.on{background:var(--crema);box-shadow:0 0 10px rgba(224,164,88,.55)}
 .tl{font:700 26px/1 "Barlow Condensed";}
 .tl small{display:block;font:500 12px "DM Sans";color:var(--mute);margin-top:3px;max-width:130px}
+.adjust{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;margin-top:14px}
+.step{display:flex;align-items:center;background:var(--soft);border-radius:999px;padding:3px}
+.step button{width:48px;height:44px;border:0;border-radius:999px;background:transparent;font:600 22px/1 "DM Sans";padding:0}
+.step button:active{background:var(--card)}
+.step span{min-width:64px;text-align:center;font-size:12px;color:var(--mute);line-height:1.2}
+.tseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--soft);border-radius:999px;padding:3px;gap:2px}
+.tseg button{border:0;border-radius:999px;background:transparent;min-height:44px;font:700 16px "Barlow Condensed",sans-serif;padding:0}
+.tseg button[aria-pressed=true]{background:var(--btn);color:var(--btnink)}
+.tseg button:disabled{opacity:.4}
+#note{margin-top:12px}
+.saved .nt{display:block;font-size:12.5px;color:var(--mute);margin-top:2px;font-weight:400;white-space:normal}
 .facts{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 2px}
 .facts span{background:var(--soft);border-radius:999px;padding:6px 12px;font-size:13px;white-space:nowrap}
 ol{list-style:none;padding:0;margin:14px 0 0;counter-reset:s}
@@ -139,6 +150,10 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
     <div class="big" id="grind">8<small id="grange">Grind setting</small></div>
     <div class="temp"><div class="lights" id="lights" aria-hidden="true"><i></i><i></i><i></i></div><div class="tl" id="tlbox"><span id="temp">MED</span><small id="tnote"></small></div></div>
   </div>
+  <div class="adjust" aria-label="Adjust settings">
+    <div class="step"><button id="gminus" aria-label="One step finer">−</button><span>Grind<br>finer · coarser</span><button id="gplus" aria-label="One step coarser">+</button></div>
+    <div class="tseg" id="tseg" role="group" aria-label="Temperature"><button data-t="0">MIN</button><button data-t="1">MED</button><button data-t="2">MAX</button></div>
+  </div>
   <div class="facts" id="facts"></div>
   <ol id="steps"></ol>
 </section>
@@ -153,6 +168,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   </div>
   <div class="tweak" id="tweak"></div>
   <div class="status" id="fb">Change one thing per shot, one step at a time.</div>
+  <input type="text" id="note" placeholder="What worked? e.g. 18 g in, 36 g out, 28 s" aria-label="Notes for this bag">
   <div class="row">
     <button class="primary" id="save">Save for this bag</button>
     <button id="reset">Reset</button>
@@ -164,7 +180,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   <div id="savedList" class="meta">Nothing saved yet. Dial in a bag, then tap save.</div>
 </section>
 
-<p class="foot">Version 11. Scan a bag lets you crop to the label first. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
+<p class="foot">Version 12. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
 </main>
 <div class="crop" id="crop" hidden role="dialog" aria-label="Crop the label">
   <p>Drag the box around the label<small>Include the name and the roast or tasting notes</small></p>
@@ -189,7 +205,7 @@ const IC = {
 const MODES = [['double','Double'],['single','Single'],['americano','Americano'],['cold','Cold brew']];
 const KEY = 'beandial.saved';
 let saved = []; try { saved = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) {}
-const S = {last:null, key:null, roast:'medium', mode:'double', g:0, t:0, name:'', roaster:'', src:'pick a roast'};
+const S = {note:'', last:null, key:null, roast:'medium', mode:'double', g:0, t:0, name:'', roaster:'', src:'pick a roast'};
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 
 function rec(){
@@ -254,6 +270,10 @@ function render(){
   const t0 = TEMPI[S.roast], t1 = clamp(t0+S.t,0,2);
   if (t1 !== t0) tw.push(`Temp ${TN[t0]} → ${TN[t1]}`);
   $('tweak').innerHTML = tw.length ? '<span>Your tweaks</span>' + tw.map(x => `<span>${x}</span>`).join('') : '';
+  const ti2 = clamp(TEMPI[S.roast]+S.t,0,2);
+  document.querySelectorAll('[data-t]').forEach(b => { b.disabled = cold; b.setAttribute('aria-pressed', String(!cold && +b.dataset.t === ti2)); });
+  $('save').textContent = S.key ? 'Update saved bag' : 'Save for this bag';
+  if (document.activeElement !== $('note')) $('note').value = S.note || '';
   renderSaved();
 }
 
@@ -264,11 +284,12 @@ function renderSaved(){
   saved.forEach((b, i) => {
     const bt = document.createElement('button');
     const n = document.createElement('b'); const dt = document.createElement('i'); dt.className = 'dot'; dt.style.background = COL[b.roast] || '#7f4b27'; n.append(dt, document.createTextNode(b.name || 'Unnamed bag'));
-    const sp = document.createElement('span'); sp.textContent = `${b.roast} · grind ${BASE[b.roast]+b.g} · ${TN[clamp(TEMPI[b.roast]+b.t,0,2)]}`;
+    const sp = document.createElement('span'); sp.textContent = `${b.roast} · grind ${clamp(BASE[b.roast]+b.g,1,15)} · ${TN[clamp(TEMPI[b.roast]+b.t,0,2)]}`;
+    if (b.note){ const nt = document.createElement('small'); nt.className = 'nt'; nt.textContent = b.note; n.appendChild(nt); }
     const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;align-items:stretch';
     const del = document.createElement('button'); del.textContent = '✕'; del.setAttribute('aria-label', 'Delete ' + (b.name||'bag')); del.style.cssText = 'width:44px;flex:none;margin-top:8px;padding:0;justify-content:center';
     del.onclick = () => { if (del.dataset.armed){ saved.splice(i,1); try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {} if ((S.key||'') === b.name) S.key = null; renderSaved(); } else { del.dataset.armed = '1'; del.textContent = 'Delete?'; del.style.width = 'auto'; del.style.padding = '0 10px'; setTimeout(() => { if (del.isConnected){ delete del.dataset.armed; del.textContent = '✕'; del.style.width = '44px'; del.style.padding = '0'; } }, 3000); } };
-    bt.append(n, sp); bt.onclick = () => { $('thumb').outerHTML = THUMB_EMPTY; $('ocrbox').hidden = true; $('ocr').textContent = ''; $('status').textContent = `Loaded “${b.name}” from your saved bags.`; Object.assign(S, {key:b.name, roast:b.roast, g:b.g, t:b.t, name:b.name, roaster:b.roaster||'', src:'saved'}); $('bname').textContent = b.name; $('bmeta').textContent = b.roaster || ''; $('bwhy').textContent = ''; $('bedit').value = b.name; render(); window.scrollTo({top:0,behavior:'smooth'}); };
+    bt.append(n, sp); bt.onclick = () => { $('thumb').outerHTML = THUMB_EMPTY; $('ocrbox').hidden = true; $('ocr').textContent = ''; $('status').textContent = `Loaded “${b.name}” from your saved bags.`; Object.assign(S, {note:b.note||'', last:null, key:b.name, roast:b.roast, g:b.g, t:b.t, name:b.name, roaster:b.roaster||'', src:'saved'}); $('bname').textContent = b.name; $('bmeta').textContent = b.roaster || ''; $('bwhy').textContent = ''; $('bedit').value = b.name; render(); window.scrollTo({top:0,behavior:'smooth'}); };
     row.append(bt, del); L.appendChild(row);
   });
 }
@@ -305,18 +326,23 @@ document.addEventListener('click', e => {
 });
 
 $('bedit').addEventListener('input', e => { S.name = e.target.value.trim(); $('bname').textContent = S.name || 'Your beans'; });
+$('note').addEventListener('input', e => { S.note = e.target.value; });
+function stepGrind(d){ const before = rec().g; S.g += d; const after = rec().g; if (after === before) S.g -= d; S.last = null; $('fb').textContent = after === before ? `Grind is already at ${before}, the end of the dial.` : `Grind set to ${after}. Tap “${S.key ? 'Update saved bag' : 'Save for this bag'}” to keep it.`; render(); }
+$('gminus').onclick = () => stepGrind(-1);
+$('gplus').onclick = () => stepGrind(1);
+$('tseg').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b || b.disabled) return; S.t = +b.dataset.t - TEMPI[S.roast]; S.last = null; $('fb').textContent = `Temperature set to ${TN[+b.dataset.t]}. Tap “${S.key ? 'Update saved bag' : 'Save for this bag'}” to keep it.`; render(); });
 $('reset').onclick = () => { S.g = 0; S.t = 0; S.last = null; $('fb').textContent = 'Back to the starting settings for this roast.'; render(); };
 
 $('save').onclick = () => {
   const name = S.name || $('bedit').value.trim();
   if (!name){ $('fb').textContent = 'Give the bag a name first (the box above the roast buttons).'; $('bedit').focus(); return; }
   S.name = name;
-  const entry = {name, roaster:S.roaster, roast:S.roast, g:S.g, t:S.t, date:new Date().toISOString().slice(0,10)};
+  const entry = {name, roaster:S.roaster, roast:S.roast, g:S.g, t:S.t, note:(S.note||'').slice(0,140), date:new Date().toISOString().slice(0,10)};
   const old = (S.key||'').toLowerCase();
   saved = saved.filter(b => { const n = (b.name||'').toLowerCase(); return n !== name.toLowerCase() && n !== old; }); saved.unshift(entry); S.key = name; saved = saved.slice(0,40);
-  try { localStorage.setItem(KEY, JSON.stringify(saved)); $('fb').textContent = old && old !== name.toLowerCase() ? `Renamed and saved as “${name}”.` : `Saved “${name}” on this phone.`; }
+  try { localStorage.setItem(KEY, JSON.stringify(saved)); $('fb').textContent = old && old !== name.toLowerCase() ? `Renamed and saved as “${name}”.` : old ? `Updated “${name}”.` : `Saved “${name}” on this phone.`; }
   catch (e) { $('fb').textContent = 'Couldn\'t save: this browser is blocking storage (private browsing?).'; }
-  renderSaved();
+  render();
 };
 
 async function shrink(file){
@@ -474,9 +500,9 @@ function applyRead(text, names, st){
   const name = [roaster, names[0]].filter(Boolean).join(' · ') || names.slice(0,2).join(' · ');
   S.roaster = roaster;
   const hit = findSaved(name) || matchSavedText(text);
-  if (hit){ Object.assign(S, {key:hit.name, roast:hit.roast, g:hit.g, t:hit.t, name:hit.name, roaster:hit.roaster||roaster, src:'saved'}); $('bwhy').textContent = ''; st.textContent = `Recognised “${hit.name}” from your saved bags, so your settings are loaded.`; }
+  if (hit){ Object.assign(S, {note:hit.note||'', key:hit.name, roast:hit.roast, g:hit.g, t:hit.t, name:hit.name, roaster:hit.roaster||roaster, src:'saved'}); $('bwhy').textContent = ''; st.textContent = `Recognised “${hit.name}” from your saved bags, so your settings are loaded.`; }
   else {
-    S.key = null;
+    S.key = null; S.note = '';
     const gr = guessRoast(text);
     S.name = name;
     if (gr){ Object.assign(S, {roast:gr.roast, g:0, t:0, src:gr.src}); $('bwhy').textContent = gr.why; st.textContent = name ? 'Done. Check the name and roast, and fix either if it looks wrong.' : 'Got the roast, but couldn\'t read a clear name. Type it in the box below.'; }

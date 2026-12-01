@@ -1,4 +1,4 @@
-const V = 'bean-dial-v11';
+const V = 'bean-dial-v12';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'avatar.jpg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && !k.startsWith('reader-')).map(k => caches.delete(k))))); self.clients.claim(); });
