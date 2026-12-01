@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Umang's Barista Center</title>
 <meta name="theme-color" content="#1c120d">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -94,7 +94,9 @@ input[type=text]{font:16px "DM Sans";width:100%;min-height:46px;border-radius:14
 .shead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.cnt{font-size:13px;color:var(--mute)}
 input[type=search]{font:16px "DM Sans";width:100%;min-height:44px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:0 14px;margin:0 0 4px}
 .bk button{flex:1}
-textarea{font:13px/1.4 ui-monospace,Menlo,monospace;width:100%;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:10px 12px;margin-top:8px;resize:vertical;word-break:break-all}
+#bkpanel .row button{flex:1}
+#bkgo{background:var(--btn);color:var(--btnink);border-color:transparent;font-weight:600}
+textarea{font:16px/1.35 ui-monospace,Menlo,monospace;width:100%;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:10px 12px;margin-top:8px;resize:vertical;word-break:break-all}
 .saved .nt{display:block;font-size:12.5px;color:var(--mute);margin-top:2px;font-weight:400;white-space:normal}
 .facts{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 2px}
 .facts span{background:var(--soft);border-radius:999px;padding:6px 12px;font-size:13px;white-space:nowrap}
@@ -112,8 +114,8 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
 .tweak span{font-size:13px;padding:5px 11px;border-radius:999px;background:light-dark(#f6e6cf,#3a2a1c);color:var(--ink);white-space:nowrap}
 .row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .primary{background:var(--btn);color:var(--btnink);border-color:transparent;font-weight:600;flex:1}
-.saved button{width:100%;text-align:left;margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--soft);border-color:transparent}
-.saved span{color:var(--mute);font-size:13px;text-align:right}
+#savedList button{width:100%;text-align:left;margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--soft);border-color:transparent}
+#savedList span{color:var(--mute);font-size:13px;text-align:right}
 .dot{width:12px;height:12px;border-radius:50%;flex:none;display:inline-block;margin-right:8px;vertical-align:-1px}
 .foot{font-size:12.5px;color:var(--mute);margin:6px 6px 0;line-height:1.5}
 @media (prefers-reduced-motion:no-preference){#ptr{transition:transform .7s cubic-bezier(.3,1.35,.5,1)}.card{animation:up .4s ease both}@keyframes up{from{opacity:0;transform:translateY(6px)}}}
@@ -195,7 +197,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   </div>
 </section>
 
-<p class="foot">Version 15. Back up your bags to Notes from the bottom of the list. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
+<p class="foot">Version 16. Back up your bags to Notes from the bottom of the list. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
 </main>
 <div class="crop" id="crop" hidden role="dialog" aria-label="Crop the label">
   <p>Drag the box around the label<small>Include the name and the roast or tasting notes</small></p>
