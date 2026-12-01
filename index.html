@@ -59,6 +59,10 @@ button:focus-visible,.btn:focus-within,input:focus-visible,summary:focus-visible
 .ticket b{font:600 19px/1.25 Sora,sans-serif;display:block}
 .badge{font-size:12px;padding:4px 10px;border-radius:999px;background:var(--soft);color:var(--mute);white-space:nowrap;flex:none}
 .meta{color:var(--mute);font-size:14px;margin-top:4px}
+.why{margin-top:10px;display:grid;gap:6px}.why:empty{display:none}
+.wl{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:10px;font-size:13.5px;line-height:1.4;padding:7px 10px;border-radius:10px;background:var(--soft)}
+.wl b{font-weight:600;color:var(--mute)}.wl.ok{background:light-dark(#f6e6cf,#3a2a1c)}.wl.ok b{color:var(--ink)}
+@media(max-width:380px){.wl{grid-template-columns:1fr;gap:2px}}
 details{margin-top:6px}summary{cursor:pointer;color:var(--mute);font-size:14px}
 input[type=text]{font:16px "DM Sans";width:100%;min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:0 14px;margin-top:12px}
 .scale{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:14px}
@@ -143,7 +147,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
 <section class="card" id="bean">
   <div class="ticket"><b id="bname">Your beans</b><span class="badge" id="bsrc">pick a roast</span></div>
   <div class="meta" id="bmeta">Roast level sets the temperature and where the grind starts.</div>
-  <div class="meta" id="bwhy"></div>
+  <div class="why" id="bwhy"></div>
   <details id="ocrbox" hidden><summary>What it read</summary><div class="meta" id="ocr" style="white-space:pre-wrap"></div></details>
   <input type="text" id="bedit" placeholder="Name this bag, e.g. De Mello · Dancing Goats" aria-label="Bag name">
   <div class="scale" id="roasts" role="group" aria-label="Roast level"></div>
@@ -197,7 +201,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   </div>
 </section>
 
-<p class="foot">Version 16. Back up your bags to Notes from the bottom of the list. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
+<p class="foot">Version 17. Back up your bags to Notes from the bottom of the list. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
 </main>
 <div class="crop" id="crop" hidden role="dialog" aria-label="Crop the label">
   <p>Drag the box around the label<small>Include the name and the roast or tasting notes</small></p>
@@ -311,7 +315,7 @@ function renderSaved(){
     const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;align-items:stretch';
     const del = document.createElement('button'); del.textContent = '✕'; del.setAttribute('aria-label', 'Delete ' + (b.name||'bag')); del.style.cssText = 'width:44px;flex:none;margin-top:8px;padding:0;justify-content:center';
     del.onclick = () => { if (del.dataset.armed){ saved.splice(i,1); try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {} if ((S.key||'') === b.name) S.key = null; renderSaved(); } else { del.dataset.armed = '1'; del.textContent = 'Delete?'; del.style.width = 'auto'; del.style.padding = '0 10px'; setTimeout(() => { if (del.isConnected){ delete del.dataset.armed; del.textContent = '✕'; del.style.width = '44px'; del.style.padding = '0'; } }, 3000); } };
-    bt.append(n, sp); bt.onclick = () => { $('thumb').outerHTML = THUMB_EMPTY; $('ocrbox').hidden = true; $('ocr').textContent = ''; $('status').textContent = `Loaded “${b.name}” from your saved bags.`; Object.assign(S, {note:b.note||'', last:null, key:b.name, roast:b.roast, g:b.g, t:b.t, name:b.name, roaster:b.roaster||'', src:'saved'}); $('bname').textContent = b.name; $('bmeta').textContent = b.roaster || ''; $('bwhy').textContent = ''; $('bedit').value = b.name; render(); window.scrollTo({top:0,behavior:'smooth'}); };
+    bt.append(n, sp); bt.onclick = () => { $('thumb').outerHTML = THUMB_EMPTY; $('ocrbox').hidden = true; $('ocr').textContent = ''; $('status').textContent = `Loaded “${b.name}” from your saved bags.`; Object.assign(S, {note:b.note||'', last:null, key:b.name, roast:b.roast, g:b.g, t:b.t, name:b.name, roaster:b.roaster||'', src:'saved'}); $('bname').textContent = b.name; $('bmeta').textContent = b.roaster || ''; explain({saved:true}); $('bedit').value = b.name; render(); window.scrollTo({top:0,behavior:'smooth'}); };
     row.append(bt, del); L.appendChild(row);
   });
 }
@@ -331,7 +335,7 @@ function findSaved(name){ const k = (name||'').trim().toLowerCase(); return k ? 
 
 document.addEventListener('click', e => {
   const r = e.target.closest('[data-r]'), m = e.target.closest('[data-m]'), f = e.target.closest('[data-f]');
-  if (r){ S.roast = r.dataset.r; S.g = 0; S.t = 0; S.last = null; if (S.src !== 'saved') S.src = 'you picked'; render(); }
+  if (r){ S.roast = r.dataset.r; S.g = 0; S.t = 0; S.last = null; explain({manual:true}); if (S.src !== 'saved') S.src = 'you picked'; render(); }
   if (m){ S.mode = m.dataset.m; render(); }
   if (f){
     const k = f.dataset.f, before = rec(); S.last = k;
@@ -451,40 +455,83 @@ function hasPhrase(tokens, phrase){
   for (let i=0;i+p.length<=tokens.length;i++){ if (p.every((w,j)=> tokens[i+j]===w || (tol(w) && tokens[i+j][0]===w[0] && lev(tokens[i+j],w)<=tol(w)))) return true; }
   return false;
 }
-const ROASTERS = [['De Mello',['de mello','demello','hellodemello']],['Pilot Coffee Roasters',['pilot coffee','pilotcoffeeroasters']],['Detour Coffee',['detour']],['Propeller Coffee',['propeller']],['Hatch Coffee',['hatch coffee']],['Rosso Coffee Roasters',['rosso']],['Phil & Sebastian',['phil sebastian','philsebastian']],['49th Parallel',['parallel roasters','th parallel']],['Pallet Coffee Roasters',['pallet coffee']],['Monogram Coffee',['monogram']],['Subtext Coffee',['subtext']],['Sam James Coffee Bar',['sam james']],['Ethica Coffee',['ethica']],['Te Aro Coffee',['te aro']],['Reunion Island',['reunion island']],['Kicking Horse',['kicking horse']],['Café Saint-Henri',['saint henri']],['Traffic Coffee',['traffic coffee']],['Dark Horse Espresso',['dark horse']],['Balzac\'s Coffee',['balzac']],['Lavazza',['lavazza']],['illy',['illy']],['Kittel',['kittel']],['Nemesis Coffee',['nemesis']],['Starbucks',['starbucks']],['Tim Hortons',['tim hortons','hortons']],['Pallet',['palletcoffee']]];
+const ROASTERS = [['Rooftop Coffee Roasters',['rooftop','fernie bc']],['De Mello',['de mello','demello','hellodemello']],['Pilot Coffee Roasters',['pilot coffee','pilotcoffeeroasters']],['Detour Coffee',['detour']],['Propeller Coffee',['propeller']],['Hatch Coffee',['hatch coffee']],['Rosso Coffee Roasters',['rosso']],['Phil & Sebastian',['phil sebastian','philsebastian']],['49th Parallel',['parallel roasters','th parallel']],['Pallet Coffee Roasters',['pallet coffee']],['Monogram Coffee',['monogram']],['Subtext Coffee',['subtext']],['Sam James Coffee Bar',['sam james']],['Ethica Coffee',['ethica']],['Te Aro Coffee',['te aro']],['Reunion Island',['reunion island']],['Kicking Horse',['kicking horse']],['Café Saint-Henri',['saint henri']],['Traffic Coffee',['traffic coffee']],['Dark Horse Espresso',['dark horse']],['Balzac\'s Coffee',['balzac']],['Lavazza',['lavazza']],['illy',['illy']],['Kittel',['kittel']],['Nemesis Coffee',['nemesis']],['Starbucks',['starbucks']],['Tim Hortons',['tim hortons','hortons']],['Pallet',['palletcoffee']]];
 function findRoaster(text){
   const t = toks(text), joined = t.join('');
   for (const [name, keys] of ROASTERS){ for (const k of keys){ if (!k.includes(' ') && joined.includes(k) && k.length>=6) return name; if (hasPhrase(t,k)) return name; } }
   return '';
 }
-const LIGHT = ['floral','jasmine','bergamot','citrus','lemon','lime','grapefruit','orange','berry','blueberry','strawberry','raspberry','blackberry','peach','apricot','stone fruit','tropical','mango','passion','hibiscus','rose','lavender','black tea','tea','bright','juicy','sparkling','kenya','ethiopia','yirgacheffe','gesha','geisha'];
-const MED = ['milk chocolate','chocolate','cocoa','caramel','toffee','butterscotch','nut','nutty','hazelnut','almond','pecan','walnut','peanut','vanilla','brown sugar','honey','maple','cherry','plum','raisin','fig','date','biscuit','graham','brazil','colombia','balanced','smooth','creamy'];
-const DARK = ['smoky','smoke','roasty','bold','intense','molasses','tobacco','leather','cedar','earthy','spice','clove','licorice','bittersweet','burnt','charred','sumatra','full body','full-bodied'];
+const LIGHT = ['apple','green apple','pear','marmalade','grape','white grape','cranberry','currant','kiwi','melon','lychee','pineapple','floral','jasmine','bergamot','citrus','lemon','lime','grapefruit','orange','berry','blueberry','strawberry','raspberry','blackberry','peach','apricot','stone fruit','tropical','mango','passion','hibiscus','rose','lavender','black tea','tea','bright','juicy','sparkling','kenya','ethiopia','yirgacheffe','gesha','geisha'];
+const MED = ['brittle','praline','nougat','brown butter','panela','milk chocolate','chocolate','cocoa','caramel','toffee','butterscotch','nut','nutty','hazelnut','almond','pecan','walnut','peanut','vanilla','brown sugar','honey','maple','cherry','plum','raisin','fig','date','biscuit','graham','brazil','colombia','balanced','smooth','creamy'];
+const DARK = ['smoky','smoke','bold','intense','molasses','tobacco','leather','cedar','earthy','spice','clove','licorice','bittersweet','burnt','charred','sumatra','full body','full-bodied'];
+function notesLine(raw){
+  const all = [...LIGHT, ...MED, ...DARK].filter(w => w.length >= 4 && !/^(kenya|ethiopia|yirgacheffe|gesha|geisha|brazil|colombia|sumatra|bright|juicy|bold|intense|smooth|creamy|balanced|tea|roasty)$/.test(w));
+  const lines = [], seen = new Set();
+  for (const line of raw.split(/\n+/)){
+    if (/roast/i.test(line)) continue;
+    const lt = toks(line); const n = all.filter(w => hasPhrase(lt, w)).length;
+    const clean = line.replace(/[•·]/g, ',').replace(/^\W*(tasting\W*)?(notes?\W*(of)?)?\W*/i, '').replace(/^(variety|varietal|process|region|origin|producer|altitude)\b\W*/i, '').replace(/\s+/g,' ').replace(/[\s,]+$/,'').trim();
+    const k = clean.toLowerCase();
+    if (n && clean && !seen.has(k)){ seen.add(k); lines.push([n, clean]); }
+  }
+  lines.sort((a, b) => b[0]-a[0]);
+  const best = lines[0] ? lines[0][1] : '';
+  return lines.length > 1 && lines[1][0] >= 1 && !best.toLowerCase().includes(lines[1][1].toLowerCase()) && lines[0][0] < 3 ? best + ', ' + lines[1][1] : best;
+}
 function guessRoast(raw){
   const t = ' ' + raw.toLowerCase().replace(/[^a-z\s-]/g,' ').replace(/\s+/g,' ') + ' ';
+  const notes = notesLine(raw);
   const printed = [
-    [/(light[\s-]*medium|medium[\s-]*light|city roast)/,'light-medium','printed “light-medium”'],
-    [/(medium[\s-]*dark|full city|dark[\s-]*medium)/,'medium-dark','printed “medium-dark”'],
-    [/(french roast|italian roast|vienna roast|dark roast|roast\s*:?\s*dark|espresso roast)/,'dark','printed “dark roast”'],
-    [/(medium roast|roast\s*:?\s*medium)/,'medium','printed “medium roast”'],
-    [/(light roast|blonde roast|roast\s*:?\s*light|filter roast|nordic)/,'light','printed “light roast”']];
-  for (const [re,k] of printed){ const m = t.match(re); if (m) return {roast:k, src:'from the bag', why:`Found “${m[0].trim()}” on the label.`}; }
+    [/(light[\s-]*medium|medium[\s-]*light|city roast)/,'light-medium'],
+    [/(medium[\s-]*dark|full city|dark[\s-]*medium)/,'medium-dark'],
+    [/(french roast|italian roast|vienna roast|dark roast|roast\s*:?\s*dark|espresso roast)/,'dark'],
+    [/(medium roast|roast\s*:?\s*medium)/,'medium'],
+    [/(light roast|blonde roast|roast\s*:?\s*light|filter roast|nordic)/,'light']];
+  for (const [re,k] of printed){ const m = t.match(re); if (m) return {roast:k, src:'from the bag', printed:m[0].trim(), notes, L:[], M:[], D:[]}; }
   const tt = toks(t);
   const FZ = [['light medium','light-medium'],['medium light','light-medium'],['medium dark','medium-dark'],['french roast','dark'],['italian roast','dark'],['dark roast','dark'],['espresso roast','dark'],['medium roast','medium'],['light roast','light'],['blonde roast','light']];
-  for (const [ph,k] of FZ) if (hasPhrase(tt, ph)) return {roast:k, src:'from the bag', why:`Found “${ph}” on the label.`};
+  for (const [ph,k] of FZ) if (hasPhrase(tt, ph)) return {roast:k, src:'from the bag', printed:ph, fuzzy:true, notes, L:[], M:[], D:[]};
   const clean = t.replace(/dark (cherry|chocolate|fruit|sugar|berry|berries|plum|cocoa)/g,' $1 ').replace(/(roast(ed)?|best before|packed|pack|expiry|exp) ?(on )?dates?/g,' ').replace(/honey ?(processed|process|proc)/g,' ');
   const ct = toks(clean);
   const hit = list => { const h = list.filter(w => clean.includes(' '+w+' ') || clean.includes(' '+w+'s ') || hasPhrase(ct, w)); return h.filter(w => !h.some(o => o !== w && o.includes(w))); };
   const L = hit(LIGHT), M = hit(MED), D = hit(DARK);
+  if (/ roasty /.test(clean)) D.push('roasty');
   if (!L.length && !M.length && !D.length) return null;
   const sc = {light:L.length, medium:M.length+0.5, dark:D.length};
   const top = Object.keys(sc).sort((a,b)=>sc[b]-sc[a])[0];
-  const roast = top==='light' ? (M.length ? 'light-medium' : 'light') : top==='dark' ? 'medium-dark' : (L.length > M.length/2 ? 'light-medium' : D.length ? 'medium-dark' : 'medium');
-  const words = (top==='light'?L:top==='dark'?D:M).slice(0,4).join(', ');
-  return {roast, src:'estimated', why:`No roast printed, so it's estimated from: ${words}.`};
+  let roast, rule;
+  if (top === 'light'){ roast = M.length ? 'light-medium' : 'light'; rule = M.length ? 'Fruity or floral notes outnumber the sweet ones, but there are some sweet/caramel notes too, so it lands in between: light-medium.' : 'Only fruity or floral notes, which usually means a lighter roast.'; }
+  else if (top === 'dark'){ roast = 'medium-dark'; rule = 'Roasty or bold notes lead. Tasting notes alone rarely mean a fully dark roast, so it stops at medium-dark.'; }
+  else if (L.length > M.length/2){ roast = 'light-medium'; rule = 'Sweet notes lead, but there are plenty of fruity notes too, so it lands at light-medium.'; }
+  else if (D.length){ roast = 'medium-dark'; rule = 'Sweet notes plus some roasty notes point to medium-dark.'; }
+  else { roast = 'medium'; rule = 'Mostly chocolate, caramel or nutty notes, the classic sign of a medium roast.'; }
+  return {roast, src:'estimated', notes, L, M, D, sc, rule};
+}
+function explain(gr, extra){
+  const box = $('bwhy'); box.innerHTML = '';
+  const add = (label, text, cls) => { const li = document.createElement('div'); li.className = 'wl' + (cls ? ' ' + cls : ''); const b = document.createElement('b'); b.textContent = label; const sp = document.createElement('span'); sp.textContent = text; li.append(b, sp); box.appendChild(li); };
+  if (!gr){ if (extra) add('Why', extra); return; }
+  if (gr.saved){ add('Why', `You've saved this bag before, so your own dialled-in settings are used instead of a guess.`); return; }
+  if (gr.manual){ add('Why', 'You picked this roast yourself.'); return; }
+  if (gr.printed){ add('Roast on bag', `Found “${gr.printed}”${gr.fuzzy ? ' (slightly misread, matched anyway)' : ''}. A printed roast always wins over tasting notes.`, 'ok'); if (gr.notes) add('Tasting notes', gr.notes.toLowerCase()); return; }
+  add('Roast on bag', 'Not printed, so it is estimated from the tasting notes and origin.');
+  if (gr.notes) add('Tasting notes (as read)', gr.notes.toLowerCase());
+  add('Fruity or floral (lighter)', gr.L.length ? gr.L.join(', ') : 'none found');
+  add('Sweet, chocolate or nutty (medium)', gr.M.length ? gr.M.join(', ') : 'none found');
+  add('Roasty or bold (darker)', gr.D.length ? gr.D.join(', ') : 'none found');
+  add('Decision', gr.rule, 'ok');
+  add('Tip', 'This is an educated guess. If the roaster lists a roast level online, pick that instead.');
 }
 const STOP = /^(producer|region|origin|varietal|variety|process|processing|altitude|elevation|tasting|notes?|farm|roast(ed)?|date|best|net|weight|whole|bean|beans|grind|lot|harvest|masl|importer)$/i;
-const DROP = /^(coffee|roasters?|roastery|torr[eé]facteur|company|co|inc|ltd|est|since|the)$/i;
+const DROP = /^(coffee|roasters?|roastery|torr[eé]facteur|company|co|inc|ltd|est|since|the|espresso|blend)$/i;
+function pickNames(c){
+  // text read the same way in several passes is more trustworthy; real names tend to be longer or multi-word
+  const cnt = new Map(), order = [];
+  for (const n of c){ if (/\broast(ed|ers?)?\b|^(light|medium|dark|washed|natural|honey|whole beans?)$/i.test(n.trim())) continue; const k = n.toLowerCase(); if (!cnt.has(k)){ cnt.set(k, 0); order.push(n); } cnt.set(k, cnt.get(k)+1); }
+  const letters = n => n.replace(/[^A-Za-zÀ-ÿ]/g,'').length;
+  const score = n => cnt.get(n.toLowerCase())*2 + (n.trim().split(/\s+/).length >= 2 ? 1 : 0) + (letters(n) >= 8 ? 1 : 0) - (letters(n) < 6 ? 1 : 0);
+  return order.map((n, i) => [n, score(n), i]).sort((a, b) => b[1]-a[1] || a[2]-b[2]).map(x => x[0]);
+}
 function bigLines(data){
   const med = a => { const b = [...a].sort((x,y)=>x-y); return b[Math.floor(b.length/2)] || 0; };
   const out = [];
@@ -505,7 +552,7 @@ function bigLines(data){
   if (top.length === 2 && top[1].h < top[0].h*0.35) top.pop();
   return top.sort((a,b)=>a.y-b.y).map(l => l.t.toLowerCase().replace(/(^|[\s'-])([a-zà-ÿ])/g,(m,a,b)=>a+b.toUpperCase()));
 }
-function adaptive(c){
+function adaptive(c, inv){
   // local-contrast threshold: each pixel is compared with its neighbourhood, so text on kraft or coloured bags survives
   const W = c.width, H = c.height, x = c.getContext('2d', {willReadFrequently:true});
   const im = x.getImageData(0, 0, W, H), d = im.data, g = new Uint8Array(W*H);
@@ -518,7 +565,7 @@ function adaptive(c){
     for (let xx=0; xx<W; xx++){
       const x0 = Math.max(0, xx-r), x1 = Math.min(W, xx+r+1);
       const sum = I[y1*(W+1)+x1] - I[y0*(W+1)+x1] - I[y1*(W+1)+x0] + I[y0*(W+1)+x0];
-      const v = g[y*W+xx] < (sum/((y1-y0)*(x1-x0)))*0.88 ? 0 : 255, j = (y*W+xx)*4;
+      const mean = sum/((y1-y0)*(x1-x0)), p = g[y*W+xx], v = (inv ? p > mean*1.12 : p < mean*0.88) ? 0 : 255, j = (y*W+xx)*4;
       d[j] = d[j+1] = d[j+2] = v; d[j+3] = 255;
     }
   }
@@ -534,13 +581,18 @@ async function prep(file, r){
     const x = c.getContext('2d', {willReadFrequently:true}); if (filter) x.filter = filter; x.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
     return c;
   };
+  // each view is read for dark-on-light text and again for light-on-dark text (e.g. pale notes on a coloured label)
   if (r) return [
     {make:() => adaptive(view(0,0,1,1,2400)), psm:'11'},
+    {make:() => adaptive(view(0,0,1,1,2400), true), psm:'11'},
     {make:() => view(0,0,1,1,2400,'grayscale(1) contrast(1.35)'), psm:'3'},
-    {make:() => adaptive(view(.08,.08,.92,.92,2800)), psm:'11'}];
+    {make:() => adaptive(view(.08,.08,.92,.92,2800)), psm:'11'},
+    {make:() => adaptive(view(.08,.08,.92,.92,2800), true), psm:'11'}];
   return [
     {make:() => adaptive(view(0,0,1,1,2200)), psm:'11'},
+    {make:() => adaptive(view(0,0,1,1,2200), true), psm:'11'},
     {make:() => adaptive(view(.12,.08,.88,.92,2600)), psm:'11'},
+    {make:() => adaptive(view(.12,.08,.88,.92,2600), true), psm:'11'},
     {make:() => view(0,0,1,1,2400,'grayscale(1) contrast(1.35)'), psm:'3'}];
 }
 function askCrop(url){
@@ -582,13 +634,13 @@ function applyRead(text, names, st){
   const name = [roaster, names[0]].filter(Boolean).join(' · ') || names.slice(0,2).join(' · ');
   S.roaster = roaster;
   const hit = findSaved(name) || matchSavedText(text);
-  if (hit){ Object.assign(S, {note:hit.note||'', key:hit.name, roast:hit.roast, g:hit.g, t:hit.t, name:hit.name, roaster:hit.roaster||roaster, src:'saved'}); $('bwhy').textContent = ''; st.textContent = `Recognised “${hit.name}” from your saved bags, so your settings are loaded.`; }
+  if (hit){ Object.assign(S, {note:hit.note||'', key:hit.name, roast:hit.roast, g:hit.g, t:hit.t, name:hit.name, roaster:hit.roaster||roaster, src:'saved'}); explain({saved:true}); st.textContent = `Recognised “${hit.name}” from your saved bags, so your settings are loaded.`; }
   else {
     S.key = null; S.note = '';
     const gr = guessRoast(text);
     S.name = name;
-    if (gr){ Object.assign(S, {roast:gr.roast, g:0, t:0, src:gr.src}); $('bwhy').textContent = gr.why; st.textContent = name ? 'Done. Check the name and roast, and fix either if it looks wrong.' : 'Got the roast, but couldn\'t read a clear name. Type it in the box below.'; }
-    else { S.src = 'pick a roast'; $('bwhy').textContent = ''; st.textContent = text ? 'Read the label but found no roast or tasting notes. Pick the roast below.' : 'Couldn\'t read any text. Try a flat, well-lit, close photo of the front label.'; }
+    if (gr){ Object.assign(S, {roast:gr.roast, g:0, t:0, src:gr.src}); explain(gr); st.textContent = name ? 'Done. Check the name and roast, and fix either if it looks wrong.' : 'Got the roast, but couldn\'t read a clear name. Type it in the box below.'; }
+    else { S.src = 'pick a roast'; explain(null, text ? 'No roast or recognisable tasting notes were found in what it read (open “What it read” below). Try a closer crop around the notes, or pick the roast.' : ''); st.textContent = text ? 'Read the label but found no roast or tasting notes. Pick the roast below.' : 'Couldn\'t read any text. Try a flat, well-lit, close photo of the front label.'; }
   }
   $('bname').textContent = S.name || 'Your beans'; $('bedit').value = S.name || '';
   $('bmeta').textContent = '';
@@ -608,17 +660,19 @@ $('file').addEventListener('change', async e => {
     const views = await prep(file, area);
     let pct = 0;
     const worker = await Tesseract.createWorker('eng', 1, {...(TESS_LOCAL ? {workerPath:abs('vendor/worker.min.js'), corePath:abs('vendor/core'), langPath:abs('vendor/lang')} : {}), logger: m => { if (m.status === 'recognizing text') st.textContent = `Reading the label${pct ? ' up close' : ''}… ${Math.round(m.progress*100)}%`; }});
-    let text = '', firstData = null, names = [];
+    let text = '', firstData = null, names = [], cands = [];
     try {
       for (const v of views){
         await worker.setParameters({tessedit_pageseg_mode: v.psm});
         const r = await worker.recognize(v.make());
-        text += '\n' + (r.data.text || '');
+        const good = (r.data.lines || []).map(l => (l.words || []).filter(w => (w.confidence||0) >= 55 && /[A-Za-z0-9]/.test(w.text||'')).map(w => w.text).join(' ')).filter(x => x.replace(/[^A-Za-z]/g,'').length >= 3);
+        text += '\n' + (good.length ? good.join('\n') : '');
         if (!firstData) firstData = r.data;
-        if (!names.length) names = bigLines(r.data);
+        cands.push(...bigLines(r.data));
+        names = pickNames(cands);
         pct++;
         const g = guessRoast(text);
-        if (g && g.src === 'from the bag' && (names.length || findRoaster(text))) break;
+        if (g && (names.length || findRoaster(text)) && (g.src === 'from the bag' || (pct >= 2 && g.notes))) break;
       }
     } finally { worker.terminate(); }
     text = text.trim();
