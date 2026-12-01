@@ -21,6 +21,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#eceae6,#120c09);--card:light-dark(#fbfaf8,#1f1612);--ink:light-dark(#22150f,#f3e9df);--mute:light-dark(#76665c,#b6a293);--line:light-dark(#e2ddd6,#33261f);--soft:light-dark(#f1ede8,#2a1e18);--esp:#1c120d;--crema:#e0a458;--crema2:light-dark(#b9772f,#e8b46d);--steel:light-dark(#d9d6d0,#3a2d25);--btn:light-dark(#1c120d,#e0a458);--btnink:light-dark(#f6ece2,#1c120d)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+html,body,button,label,input,textarea,.stage,.cbox{touch-action:manipulation}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 .hero{background:radial-gradient(120% 90% at 85% 0%,#4a2c1b 0%,#24160f 45%,#140c08 100%);color:#f6ece2;padding:calc(22px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 74px max(18px,env(safe-area-inset-left));position:relative;overflow:hidden}
 .hero:after{content:"";position:absolute;right:-60px;top:-40px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#f0c58a 0 18%,#c98a3a 30%,#6b3d1f 58%,transparent 60%);opacity:.22}
@@ -180,7 +181,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   <div id="savedList" class="meta">Nothing saved yet. Dial in a bag, then tap save.</div>
 </section>
 
-<p class="foot">Version 12. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
+<p class="foot">Version 13. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
 </main>
 <div class="crop" id="crop" hidden role="dialog" aria-label="Crop the label">
   <p>Drag the box around the label<small>Include the name and the roast or tasting notes</small></p>
