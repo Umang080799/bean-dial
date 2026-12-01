@@ -195,7 +195,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   </div>
 </section>
 
-<p class="foot">Version 14. Back up your bags to Notes from the bottom of the list. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
+<p class="foot">Version 15. Back up your bags to Notes from the bottom of the list. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
 </main>
 <div class="crop" id="crop" hidden role="dialog" aria-label="Crop the label">
   <p>Drag the box around the label<small>Include the name and the roast or tasting notes</small></p>
@@ -349,6 +349,19 @@ $('bedit').addEventListener('input', e => { S.name = e.target.value.trim(); $('b
 $('sfind').addEventListener('input', renderSaved);
 const B64 = { enc: t => btoa(unescape(encodeURIComponent(t))), dec: t => decodeURIComponent(escape(atob(t))) };
 let bkMode = '';
+function parseBackup(raw){
+  // tolerate Notes/iOS paste quirks: odd hyphens, invisible spaces, line separators, extra text around the code
+  const norm = raw.normalize('NFKC').replace(/[\u00A0\u2000-\u200F\u2028\u2029\u202F\u205F\u3000\uFEFF]/g, ' ');
+  const tries = [];
+  const mk = norm.search(/BARISTA\W{0,3}CENTER\W{0,3}BACKUP\W{0,3}1/i);
+  if (mk >= 0){ const after = norm.slice(mk).replace(/^BARISTA\W{0,3}CENTER\W{0,3}BACKUP\W{0,3}1/i, ''); tries.push(after.replace(/[^A-Za-z0-9+/=]/g, '')); }
+  tries.push((norm.match(/[A-Za-z0-9+/=]{16,}/g) || []).filter(x => !/^BARISTA/i.test(x)).join(''));
+  for (let t of tries){
+    t = t.replace(/=+$/, ''); while (t.length % 4) t += '=';
+    try { const d = JSON.parse(B64.dec(t)); if (d && Array.isArray(d.bags)) return d; } catch (e) {}
+  }
+  return null;
+}
 function openBk(mode){
   bkMode = mode; $('bkpanel').hidden = false; const T = $('bktext');
   if (mode === 'out'){
@@ -381,8 +394,8 @@ $('bkgo').onclick = async () => {
   }
   try {
     const raw = T.value.trim(); if (!raw){ H.textContent = 'Paste the backup code first.'; return; }
-    const m = raw.match(/BARISTA-CENTER-BACKUP-1\s*([A-Za-z0-9+/=\s]+)/); const body = (m ? m[1] : raw).replace(/\s+/g, '');
-    const data = JSON.parse(B64.dec(body));
+    const data = parseBackup(raw);
+    if (!data){ H.textContent = 'That doesn\'t look like a complete backup code. Copy the whole block from Notes, including the first line, and try again.'; return; }
     const bags = (data && Array.isArray(data.bags) ? data.bags : []).filter(b => b && typeof b.name === 'string' && BASE[b.roast] !== undefined)
       .map(b => ({name:String(b.name).slice(0,120), roaster:String(b.roaster||'').slice(0,80), roast:b.roast, g:+b.g||0, t:+b.t||0, note:String(b.note||'').slice(0,140), date:String(b.date||'').slice(0,10)}));
     if (!bags.length){ H.textContent = 'That code has no bags in it. Make sure you copied the whole block.'; return; }
