@@ -108,9 +108,6 @@ input[type=email],input[type=password]{font:16px "DM Sans";width:100%;min-height
 #trashBox summary{margin-top:12px}
 .shead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.cnt{font-size:13px;color:var(--mute)}
 input[type=search]{font:16px "DM Sans";width:100%;min-height:44px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:0 14px;margin:0 0 4px}
-.bk button{flex:1}
-#bkpanel .row button{flex:1}
-#bkgo{background:var(--btn);color:var(--btnink);border-color:transparent;font-weight:600}
 textarea{font:16px/1.35 ui-monospace,Menlo,monospace;width:100%;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:10px 12px;margin-top:8px;resize:vertical;word-break:break-all}
 .saved .nt{display:block;font-size:12.5px;color:var(--mute);margin-top:2px;font-weight:400;white-space:normal}
 .facts{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 2px}
@@ -208,19 +205,10 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   <div class="shead"><h2>Dialled-in bags</h2><span class="cnt" id="scount"></span></div>
   <input type="search" id="sfind" placeholder="Search bags, roasters or notes" aria-label="Search saved bags" hidden>
   <div id="savedList" class="meta">Nothing saved yet. Dial in a bag, then tap save.</div>
-  <div class="row bk">
-    <button id="bkup">Back up to Notes</button>
-    <button id="bkin">Restore</button>
-  </div>
   <details id="trashBox" hidden><summary id="trashSum">Deleted bags</summary><p class="meta" style="margin:6px 0 0">Deleted bags are kept here (and in your cloud database when signed in). Tap one to restore it.</p><div id="trashList"></div></details>
-  <div id="bkpanel" hidden>
-    <p class="meta" id="bkhelp"></p>
-    <textarea id="bktext" rows="4" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
-    <div class="row"><button class="primary" id="bkgo"></button><button id="bkclose">Close</button></div>
-  </div>
 </section>
 
-<p class="foot">Version 20. Turn on Cloud sync to keep bags in your database. Deleted bags are kept and can be restored. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone unless you turn on cloud sync. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
+<p class="foot">Version 21. Turn on Cloud sync to keep bags in your database. Deleted bags are kept and can be restored. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone unless you turn on cloud sync. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
 </main>
 <div class="crop" id="crop" hidden role="dialog" aria-label="Crop the label">
   <p>Drag the box around the label<small>Include the name and the roast or tasting notes</small></p>
@@ -395,67 +383,6 @@ document.addEventListener('click', e => {
 
 $('bedit').addEventListener('input', e => { S.name = e.target.value.trim(); $('bname').textContent = S.name || 'Your beans'; });
 $('sfind').addEventListener('input', renderSaved);
-const B64 = { enc: t => btoa(unescape(encodeURIComponent(t))), dec: t => decodeURIComponent(escape(atob(t))) };
-let bkMode = '';
-function parseBackup(raw){
-  // tolerate Notes/iOS paste quirks: odd hyphens, invisible spaces, line separators, extra text around the code
-  const norm = raw.normalize('NFKC').replace(/[\u00A0\u2000-\u200F\u2028\u2029\u202F\u205F\u3000\uFEFF]/g, ' ');
-  const tries = [];
-  const mk = norm.search(/BARISTA\W{0,3}CENTER\W{0,3}BACKUP\W{0,3}1/i);
-  if (mk >= 0){ const after = norm.slice(mk).replace(/^BARISTA\W{0,3}CENTER\W{0,3}BACKUP\W{0,3}1/i, ''); tries.push(after.replace(/[^A-Za-z0-9+/=]/g, '')); }
-  tries.push((norm.match(/[A-Za-z0-9+/=]{16,}/g) || []).filter(x => !/^BARISTA/i.test(x)).join(''));
-  for (let t of tries){
-    t = t.replace(/=+$/, ''); while (t.length % 4) t += '=';
-    try { const d = JSON.parse(B64.dec(t)); if (d && Array.isArray(d.bags)) return d; } catch (e) {}
-  }
-  return null;
-}
-function openBk(mode){
-  bkMode = mode; $('bkpanel').hidden = false; const T = $('bktext');
-  if (mode === 'out'){
-    if (!saved.length){ $('bkhelp').textContent = 'Nothing to back up yet. Save a bag first.'; T.value = ''; $('bkgo').hidden = true; return; }
-    const code = 'BARISTA-CENTER-BACKUP-1\n' + B64.enc(JSON.stringify({v:1, at:new Date().toISOString(), bags:saved})).replace(/(.{76})/g, '$1\n');
-    T.value = code; T.readOnly = true; $('bkgo').hidden = false;
-    $('bkgo').textContent = navigator.share ? 'Share to Notes' : 'Copy backup';
-    $('bkhelp').textContent = `Backup of ${saved.length} bag${saved.length>1?'s':''}. Tap the button, choose Notes (or copy and paste it into a note). Keep the whole block, including the first line.`;
-  } else {
-    T.value = ''; T.readOnly = false; T.placeholder = 'Paste your BARISTA-CENTER-BACKUP code here'; $('bkgo').hidden = false; $('bkgo').textContent = 'Restore bags';
-    $('bkhelp').textContent = 'Copy the whole backup from Notes, paste it below, and tap Restore. Bags with the same name are replaced by the backup copy; your other bags stay.';
-    T.focus();
-  }
-}
-$('bkup').onclick = () => openBk('out');
-$('bkin').onclick = () => openBk('in');
-$('bkclose').onclick = () => { $('bkpanel').hidden = true; };
-$('bkgo').onclick = async () => {
-  const T = $('bktext'), H = $('bkhelp');
-  if (bkMode === 'out'){
-    const text = T.value;
-    try {
-      if (navigator.share){ await navigator.share({title:'Barista Center backup', text}); H.textContent = 'Shared. Check the note has the whole code.'; }
-      else { await navigator.clipboard.writeText(text); H.textContent = 'Copied. Paste it into a new note in Notes.'; }
-    } catch (e) {
-      if (e && e.name === 'AbortError') return;
-      T.focus(); T.select(); H.textContent = 'Couldn\'t copy automatically. The code is selected: tap Copy, then paste it into Notes.';
-    }
-    return;
-  }
-  try {
-    const raw = T.value.trim(); if (!raw){ H.textContent = 'Paste the backup code first.'; return; }
-    const data = parseBackup(raw);
-    if (!data){ H.textContent = 'That doesn\'t look like a complete backup code. Copy the whole block from Notes, including the first line, and try again.'; return; }
-    const bags = (data && Array.isArray(data.bags) ? data.bags : []).filter(b => b && typeof b.name === 'string' && BASE[b.roast] !== undefined)
-      .map(b => ({name:String(b.name).slice(0,120), roaster:String(b.roaster||'').slice(0,80), roast:b.roast, g:+b.g||0, t:+b.t||0, note:String(b.note||'').slice(0,140), date:String(b.date||'').slice(0,10)}));
-    if (!bags.length){ H.textContent = 'That code has no bags in it. Make sure you copied the whole block.'; return; }
-    const names = new Set(bags.map(b => b.name.toLowerCase()));
-    let added = 0; bags.forEach(b => { if (!saved.some(x => (x.name||'').toLowerCase() === b.name.toLowerCase())) added++; });
-    const now = Date.now();
-    bags.forEach(b => { const ex = saved.find(x => (x.name||'').toLowerCase() === b.name.toLowerCase()); b.id = ex ? ex.id : newId(); b.updatedAt = now; });
-    saved = [...bags, ...saved.filter(b => !names.has((b.name||'').toLowerCase()))].slice(0,1000);
-    persist(); bags.forEach(b => Cloud.put(b));
-    H.textContent = `Restored ${bags.length} bag${bags.length>1?'s':''} (${added} new, ${bags.length-added} updated).`; T.value = ''; renderSaved();
-  } catch (e) { H.textContent = 'That doesn\'t look like a complete backup code. Copy the whole block from Notes, including the first line, and try again.'; }
-};
 $('note').addEventListener('input', e => { S.note = e.target.value; });
 function stepGrind(d){ const before = rec().g; S.g += d; const after = rec().g; if (after === before) S.g -= d; S.last = null; $('fb').textContent = after === before ? `Grind is already at ${before}, the end of the dial.` : `Grind set to ${after}. Tap “${S.key ? 'Update saved bag' : 'Save for this bag'}” to keep it.`; render(); }
 $('gminus').onclick = () => stepGrind(-1);
