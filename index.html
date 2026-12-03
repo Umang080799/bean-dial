@@ -200,6 +200,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   <div class="shead"><h2>Cloud sync</h2><span class="cnt" id="syncState"></span></div>
   <label class="sw"><input type="checkbox" id="syncOn"><span class="knob" aria-hidden="true"></span><span>Sync bags on this device</span></label>
   <p class="meta" style="margin:8px 0 0" id="syncHelp">Turn on to keep your bags in your cloud database. Every save, update and delete syncs automatically, and they survive deleting the app. Leave it off on friends' phones so their bags stay separate.</p>
+  <button id="pushAll" type="button" style="margin-top:10px;width:100%">Upload all bags now</button>
   <div class="status" id="authMsg"></div>
 </section>
 
@@ -210,7 +211,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   <details id="trashBox" hidden><summary id="trashSum">Deleted bags</summary><p class="meta" style="margin:6px 0 0">Deleted bags are kept here (and in your cloud database when signed in). Tap one to restore it.</p><div id="trashList"></div></details>
 </section>
 
-<p class="foot">Version 22. Bags now keep their photo, tasting notes and origin details. Turn on Cloud sync to keep bags in your database. Deleted bags are kept and can be restored. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone unless you turn on cloud sync. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
+<p class="foot">Version 23. All your saved bags, with their photos, upload to your database automatically. Turn on Cloud sync to keep bags in your database. Deleted bags are kept and can be restored. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone unless you turn on cloud sync. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
 </main>
 <div class="crop" id="crop" hidden role="dialog" aria-label="Crop the label">
   <p>Drag the box around the label<small>Include the name and the roast or tasting notes</small></p>
@@ -356,7 +357,7 @@ function renderSaved(){
     const del = document.createElement('button'); del.textContent = '✕'; del.setAttribute('aria-label', 'Delete ' + (b.name||'bag')); del.style.cssText = 'width:44px;flex:none;margin-top:8px;padding:0;justify-content:center';
     del.onclick = () => { if (del.dataset.armed){ const now = Date.now(), d = {...b, deleted:true, deletedAt:now, updatedAt:now}; saved.splice(i,1); trash.unshift(d); persist(); Cloud.put(d); if ((S.key||'') === b.name) S.key = null; renderSaved(); } else { del.dataset.armed = '1'; del.textContent = 'Delete?'; del.style.width = 'auto'; del.style.padding = '0 10px'; setTimeout(() => { if (del.isConnected){ delete del.dataset.armed; del.textContent = '✕'; del.style.width = '44px'; del.style.padding = '0'; } }, 3000); } };
     bt.classList.add('srow'); const th = document.createElement('img'); th.alt = ''; th.hidden = true; IMG.get(b.id).then(v => { if (v && v.startsWith('data:image/')){ th.src = v; th.hidden = false; } }); bt.prepend(th);
-    bt.append(n, sp); bt.onclick = () => { showThumb(b.id); $('ocrbox').hidden = !(b.meta && b.meta.ocr); $('ocr').textContent = (b.meta && b.meta.ocr) || ''; $('status').textContent = `Loaded “${b.name}” from your saved bags.`; S.meta = b.meta || null; S.img = null; showMeta(S.meta); Object.assign(S, {note:b.note||'', last:null, key:b.name, roast:b.roast, g:b.g, t:b.t, name:b.name, roaster:b.roaster||'', src:'saved'}); $('bname').textContent = b.name; explain({saved:true}); $('bedit').value = b.name; render(); window.scrollTo({top:0,behavior:'smooth'}); };
+    bt.append(n, sp); bt.onclick = () => { showThumb(b.id).then(() => { if ($('thumb').tagName !== 'IMG' && S.key === b.name) $('status').textContent = `Loaded “${b.name}”. No photo saved for this bag yet. Scan it, then tap Update saved bag to add one.`; }); $('ocrbox').hidden = !(b.meta && b.meta.ocr); $('ocr').textContent = (b.meta && b.meta.ocr) || ''; $('status').textContent = `Loaded “${b.name}” from your saved bags.`; S.meta = b.meta || null; S.img = null; showMeta(S.meta); Object.assign(S, {note:b.note||'', last:null, key:b.name, roast:b.roast, g:b.g, t:b.t, name:b.name, roaster:b.roaster||'', src:'saved'}); $('bname').textContent = b.name; explain({saved:true}); $('bedit').value = b.name; render(); window.scrollTo({top:0,behavior:'smooth'}); };
     row.append(bt, del); L.appendChild(row);
   });
 }
@@ -760,11 +761,29 @@ const FB_V = '10.12.2';
       F = fsM; return true;
     } catch (e) { state('Offline'); msg('Cloud sync needs internet to start. Your bags are still saved on this phone.'); return false; }
   }
-  Cloud.put = b => {
-    if (!Cloud.user || !F || !b || !b.id) return;
-    state('Syncing…');
-    F.setDoc(F.doc(db, 'bags', b.id), clean(b), {merge:true}).catch(e => { state('Not synced'); msg('Couldn\'t sync: ' + (e.code || e.message || 'unknown error') + (e.code === 'permission-denied' ? '. Check the Firestore rules are published.' : '. It will retry next time you save.')); });
+  const withImg = async b => {
+    const o = clean(b);
+    if (!o.img){ try { const v = await IMG.get(b.id); if (v && v.startsWith('data:image/') && v.length < 400000) o.img = v; } catch (e) {} }
+    if (o.img === undefined) delete o.img;
+    return o;
   };
+  Cloud.put = async b => {
+    if (!Cloud.user || !F || !b || !b.id) return false;
+    state('Syncing…');
+    try { await F.setDoc(F.doc(db, 'bags', b.id), await withImg(b), {merge:true}); return true; }
+    catch (e) { state('Not synced'); msg('Couldn\'t sync “' + (b.name||'bag') + '”: ' + (e.code || e.message || 'unknown error') + (e.code === 'permission-denied' ? '. Check the Firestore rules are published.' : '. Tap Upload all bags now to retry.')); return false; }
+  };
+  async function pushAll(){
+    if (!Cloud.user || !F) { msg('Turn on sync first.'); return; }
+    const all = [...saved, ...trash]; if (!all.length){ msg('No bags on this phone to upload.'); return; }
+    $('pushAll').disabled = true; msg(`Uploading ${all.length} bag${all.length>1?'s':''}…`);
+    let ok = 0, pics = 0;
+    for (const b of all){ if (await Cloud.put(b)){ ok++; if (b.img || await IMG.get(b.id)) pics++; } }
+    $('pushAll').disabled = false;
+    if (ok === all.length){ try { localStorage.setItem(PUSHED, '23'); } catch (e) {} msg(`Uploaded all ${ok} bag${ok>1?'s':''} to your database, ${pics} with photos.`); state('Synced ✓'); }
+  }
+  const PUSHED = 'beandial.pushed';
+  $('pushAll').onclick = pushAll;
   function merge(remote){
     remote = remote.map(r => { if (r.img){ IMG.set(r.id, r.img); } const {img, ...o} = r; return o; });
     const all = new Map([...saved, ...trash].map(b => [b.id, b]));
@@ -781,6 +800,7 @@ const FB_V = '10.12.2';
     for (const l of [...saved, ...trash]){ const r = rmap.get(l.id); if (!r || (l.updatedAt||0) > (r.updatedAt||0)) Cloud.put(l); }
     if (changed){ saved.sort((a,b) => (b.updatedAt||0) - (a.updatedAt||0)); trash.sort((a,b) => (b.deletedAt||0) - (a.deletedAt||0)); persist(); renderSaved(); }
   }
+  let firstPush = false;
   async function start(){
     msg('');
     if (!(await load())) return;
@@ -789,6 +809,7 @@ const FB_V = '10.12.2';
     unsub = F.onSnapshot(F.collection(db, 'bags'), {includeMetadataChanges:true}, snap => {
       merge(snap.docs.map(d => ({id:d.id, ...d.data()})));
       state(snap.metadata.hasPendingWrites ? 'Syncing…' : snap.metadata.fromCache ? 'Offline · will sync' : 'Synced ✓');
+      if (!snap.metadata.fromCache && !firstPush){ firstPush = true; let done = null; try { done = localStorage.getItem(PUSHED); } catch (e) {} if (done !== '23') pushAll(); }
     }, e => { state('Not synced'); msg('Sync stopped: ' + (e.code || e.message) + (e.code === 'permission-denied' ? '. Publish the Firestore rules, then reopen the app.' : '. Reopen the app to retry.')); });
   }
   function stop(){ if (unsub){ unsub(); unsub = null; } Cloud.user = null; state('Off'); }
