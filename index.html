@@ -95,6 +95,11 @@ input[type=text]{font:16px "DM Sans";width:100%;min-height:46px;border-radius:14
 .tseg button[aria-pressed=true]{background:var(--btn);color:var(--btnink)}
 .tseg button:disabled{opacity:.4}
 #note{margin-top:12px}
+input[type=email],input[type=password]{font:16px "DM Sans";width:100%;min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:0 14px;margin-top:8px}
+.linkish{background:none;border:0;color:var(--crema2);font-size:14px;min-height:36px;padding:0;margin-top:6px;text-decoration:underline}
+#trashList button{width:100%;text-align:left;margin-top:8px;display:flex;justify-content:space-between;gap:10px;background:var(--soft);border-color:transparent;opacity:.85}
+#trashList span{color:var(--mute);font-size:13px;white-space:nowrap}
+#trashBox summary{margin-top:12px}
 .shead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.cnt{font-size:13px;color:var(--mute)}
 input[type=search]{font:16px "DM Sans";width:100%;min-height:44px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:0 14px;margin:0 0 4px}
 .bk button{flex:1}
@@ -186,6 +191,22 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   </div>
 </section>
 
+<section class="card" id="syncCard" hidden>
+  <div class="shead"><h2>Cloud sync</h2><span class="cnt" id="syncState"></span></div>
+  <div id="syncOut">
+    <p class="meta" style="margin:0 0 8px">Sign in to keep your bags in your own cloud database. They sync automatically on every change, across devices, and survive deleting the app.</p>
+    <input type="email" id="authEmail" placeholder="Email" autocomplete="username" autocapitalize="off" spellcheck="false" aria-label="Email">
+    <input type="password" id="authPass" placeholder="Password (6+ characters)" autocomplete="current-password" aria-label="Password">
+    <div class="row"><button class="primary" id="authIn">Sign in</button><button id="authUp">Create account</button></div>
+    <button id="authReset" class="linkish">Forgot password?</button>
+  </div>
+  <div id="syncIn" hidden>
+    <p class="meta" style="margin:0" id="syncWho"></p>
+    <div class="row"><button id="authOut">Sign out</button></div>
+  </div>
+  <div class="status" id="authMsg"></div>
+</section>
+
 <section class="card saved" id="savedCard">
   <div class="shead"><h2>Dialled-in bags</h2><span class="cnt" id="scount"></span></div>
   <input type="search" id="sfind" placeholder="Search bags, roasters or notes" aria-label="Search saved bags" hidden>
@@ -194,6 +215,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
     <button id="bkup">Back up to Notes</button>
     <button id="bkin">Restore</button>
   </div>
+  <details id="trashBox" hidden><summary id="trashSum">Deleted bags</summary><p class="meta" style="margin:6px 0 0">Deleted bags are kept here (and in your cloud database when signed in). Tap one to restore it.</p><div id="trashList"></div></details>
   <div id="bkpanel" hidden>
     <p class="meta" id="bkhelp"></p>
     <textarea id="bktext" rows="4" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
@@ -201,7 +223,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   </div>
 </section>
 
-<p class="foot">Version 17. Back up your bags to Notes from the bottom of the list. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
+<p class="foot">Version 18. Deleted bags are kept and can be restored. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone unless you turn on cloud sync. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
 </main>
 <div class="crop" id="crop" hidden role="dialog" aria-label="Crop the label">
   <p>Drag the box around the label<small>Include the name and the roast or tasting notes</small></p>
@@ -226,6 +248,14 @@ const IC = {
 const MODES = [['double','Double'],['single','Single'],['americano','Americano'],['cold','Cold brew']];
 const KEY = 'beandial.saved';
 let saved = []; try { saved = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) {}
+const TRASH = 'beandial.trash';
+let trash = []; try { trash = JSON.parse(localStorage.getItem(TRASH)) || []; } catch (e) {}
+const newId = () => (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+function persist(){ try { localStorage.setItem(KEY, JSON.stringify(saved)); localStorage.setItem(TRASH, JSON.stringify(trash.slice(0, 1000))); return true; } catch (e) { return false; } }
+saved.forEach(b => { if (!b.id) b.id = newId(); if (!b.updatedAt) b.updatedAt = 0; });
+trash.forEach(b => { if (!b.id) b.id = newId(); });
+persist();
+const Cloud = {user:null, put(){}, };
 const S = {note:'', last:null, key:null, roast:'medium', mode:'double', g:0, t:0, name:'', roaster:'', src:'pick a roast'};
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 
@@ -298,7 +328,22 @@ function render(){
   renderSaved();
 }
 
+function renderTrash(){
+  const box = $('trashBox'), T = $('trashList');
+  box.hidden = !trash.length; if (!trash.length) return;
+  $('trashSum').textContent = `Deleted bags (${trash.length})`;
+  T.innerHTML = '';
+  trash.slice(0, 200).forEach((b, i) => {
+    const bt = document.createElement('button');
+    const n = document.createElement('b'); n.textContent = b.name || 'Unnamed bag';
+    const sp = document.createElement('span'); sp.textContent = 'Restore';
+    bt.append(n, sp);
+    bt.onclick = () => { const now = Date.now(); const r = {...b, deleted:false, deletedAt:null, updatedAt:now}; trash.splice(i,1); saved = [r, ...saved.filter(x => x.id !== r.id)]; persist(); Cloud.put(r); $('fb').textContent = `Restored “${r.name}”.`; renderSaved(); };
+    T.appendChild(bt);
+  });
+}
 function renderSaved(){
+  renderTrash();
   const L = $('savedList');
   $('scount').textContent = saved.length ? `${saved.length} bag${saved.length>1?'s':''}` : '';
   $('sfind').hidden = saved.length < 5;
@@ -314,7 +359,7 @@ function renderSaved(){
     if (b.note){ const nt = document.createElement('small'); nt.className = 'nt'; nt.textContent = b.note; n.appendChild(nt); }
     const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;align-items:stretch';
     const del = document.createElement('button'); del.textContent = '✕'; del.setAttribute('aria-label', 'Delete ' + (b.name||'bag')); del.style.cssText = 'width:44px;flex:none;margin-top:8px;padding:0;justify-content:center';
-    del.onclick = () => { if (del.dataset.armed){ saved.splice(i,1); try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {} if ((S.key||'') === b.name) S.key = null; renderSaved(); } else { del.dataset.armed = '1'; del.textContent = 'Delete?'; del.style.width = 'auto'; del.style.padding = '0 10px'; setTimeout(() => { if (del.isConnected){ delete del.dataset.armed; del.textContent = '✕'; del.style.width = '44px'; del.style.padding = '0'; } }, 3000); } };
+    del.onclick = () => { if (del.dataset.armed){ const now = Date.now(), d = {...b, deleted:true, deletedAt:now, updatedAt:now}; saved.splice(i,1); trash.unshift(d); persist(); Cloud.put(d); if ((S.key||'') === b.name) S.key = null; renderSaved(); } else { del.dataset.armed = '1'; del.textContent = 'Delete?'; del.style.width = 'auto'; del.style.padding = '0 10px'; setTimeout(() => { if (del.isConnected){ delete del.dataset.armed; del.textContent = '✕'; del.style.width = '44px'; del.style.padding = '0'; } }, 3000); } };
     bt.append(n, sp); bt.onclick = () => { $('thumb').outerHTML = THUMB_EMPTY; $('ocrbox').hidden = true; $('ocr').textContent = ''; $('status').textContent = `Loaded “${b.name}” from your saved bags.`; Object.assign(S, {note:b.note||'', last:null, key:b.name, roast:b.roast, g:b.g, t:b.t, name:b.name, roaster:b.roaster||'', src:'saved'}); $('bname').textContent = b.name; $('bmeta').textContent = b.roaster || ''; explain({saved:true}); $('bedit').value = b.name; render(); window.scrollTo({top:0,behavior:'smooth'}); };
     row.append(bt, del); L.appendChild(row);
   });
@@ -407,8 +452,10 @@ $('bkgo').onclick = async () => {
     if (!bags.length){ H.textContent = 'That code has no bags in it. Make sure you copied the whole block.'; return; }
     const names = new Set(bags.map(b => b.name.toLowerCase()));
     let added = 0; bags.forEach(b => { if (!saved.some(x => (x.name||'').toLowerCase() === b.name.toLowerCase())) added++; });
+    const now = Date.now();
+    bags.forEach(b => { const ex = saved.find(x => (x.name||'').toLowerCase() === b.name.toLowerCase()); b.id = ex ? ex.id : newId(); b.updatedAt = now; });
     saved = [...bags, ...saved.filter(b => !names.has((b.name||'').toLowerCase()))].slice(0,1000);
-    localStorage.setItem(KEY, JSON.stringify(saved));
+    persist(); bags.forEach(b => Cloud.put(b));
     H.textContent = `Restored ${bags.length} bag${bags.length>1?'s':''} (${added} new, ${bags.length-added} updated).`; T.value = ''; renderSaved();
   } catch (e) { H.textContent = 'That doesn\'t look like a complete backup code. Copy the whole block from Notes, including the first line, and try again.'; }
 };
@@ -423,11 +470,16 @@ $('save').onclick = () => {
   const name = S.name || $('bedit').value.trim();
   if (!name){ $('fb').textContent = 'Give the bag a name first (the box above the roast buttons).'; $('bedit').focus(); return; }
   S.name = name;
-  const entry = {name, roaster:S.roaster, roast:S.roast, g:S.g, t:S.t, note:(S.note||'').slice(0,140), date:new Date().toISOString().slice(0,10)};
-  const old = (S.key||'').toLowerCase();
-  saved = saved.filter(b => { const n = (b.name||'').toLowerCase(); return n !== name.toLowerCase() && n !== old; }); saved.unshift(entry); S.key = name; saved = saved.slice(0,1000);
-  try { localStorage.setItem(KEY, JSON.stringify(saved)); $('fb').textContent = old && old !== name.toLowerCase() ? `Renamed and saved as “${name}”.` : old ? `Updated “${name}”.` : `Saved “${name}” on this phone.`; }
-  catch (e) { $('fb').textContent = 'Couldn\'t save: this browser is blocking storage (private browsing?).'; }
+  const old = (S.key||'').toLowerCase(), nl = name.toLowerCase();
+  const prev = saved.find(b => (b.name||'').toLowerCase() === old) || saved.find(b => (b.name||'').toLowerCase() === nl);
+  const now = Date.now();
+  const entry = {id: prev ? prev.id : newId(), name, roaster:S.roaster, roast:S.roast, g:S.g, t:S.t, note:(S.note||'').slice(0,140), date:new Date().toISOString().slice(0,10), updatedAt: now};
+  // another bag that already had this name gets replaced: keep it in Deleted bags rather than losing it
+  saved.filter(b => b.id !== entry.id && (b.name||'').toLowerCase() === nl).forEach(b => { const d = {...b, deleted:true, deletedAt:now, updatedAt:now}; trash.unshift(d); Cloud.put(d); });
+  saved = saved.filter(b => b.id !== entry.id && (b.name||'').toLowerCase() !== nl); saved.unshift(entry); S.key = name; saved = saved.slice(0,1000);
+  if (persist()) $('fb').textContent = (old && old !== nl ? `Renamed and saved as “${name}”.` : old ? `Updated “${name}”.` : `Saved “${name}”.`) + (Cloud.user ? ' Syncing to your cloud.' : ' Stored on this phone.');
+  else $('fb').textContent = 'Couldn\'t save: this browser is blocking storage (private browsing?).';
+  Cloud.put(entry);
   render();
 };
 
@@ -683,6 +735,69 @@ $('file').addEventListener('change', async e => {
     st.textContent = navigator.onLine ? 'Couldn\'t read that photo. Try again, or pick the roast below.' : 'You\'re offline and the label reader isn\'t downloaded yet. Pick the roast below.';
   }
 });
+
+
+// ---------- Cloud sync (Firebase). Paste your web app config here to turn it on.
+const FIREBASE = null;
+const FB_V = '10.12.2';
+(async function initCloud(){
+  if (!FIREBASE) return;
+  $('syncCard').hidden = false;
+  const msg = t => { $('authMsg').textContent = t; };
+  const state = t => { $('syncState').textContent = t; };
+  let A, F, auth, db, unsub = null;
+  try {
+    const [appM, authM, fsM] = await Promise.all([
+      import(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-app.js`),
+      import(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-auth.js`),
+      import(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-firestore.js`)]);
+    A = authM; F = fsM;
+    const app = appM.initializeApp(FIREBASE);
+    auth = A.getAuth(app);
+    try { db = F.initializeFirestore(app, {localCache: F.persistentLocalCache()}); } catch (e) { db = F.getFirestore(app); }
+  } catch (e) { state('Offline'); msg('Cloud sync needs internet to start. Your bags are still saved on this phone.'); return; }
+  const FIELDS = ['name','roaster','roast','g','t','note','date','updatedAt','deleted','deletedAt'];
+  const clean = b => { const o = {}; FIELDS.forEach(k => { if (b[k] !== undefined) o[k] = b[k]; }); o.deleted = !!b.deleted; if (o.deletedAt === undefined) o.deletedAt = null; return o; };
+  Cloud.put = b => {
+    if (!Cloud.user || !b || !b.id) return;
+    state('Syncing…');
+    F.setDoc(F.doc(db, 'users', Cloud.user.uid, 'bags', b.id), clean(b), {merge:true}).catch(e => { state('Not synced'); msg('Couldn\'t sync: ' + (e.code || e.message || 'unknown error') + '. It will retry when you save again.'); });
+  };
+  function merge(remote){
+    const all = new Map([...saved, ...trash].map(b => [b.id, b]));
+    const rmap = new Map(remote.map(r => [r.id, r]));
+    let changed = false;
+    for (const r of remote){
+      const l = all.get(r.id);
+      if (!l || (r.updatedAt||0) > (l.updatedAt||0)){
+        saved = saved.filter(x => x.id !== r.id); trash = trash.filter(x => x.id !== r.id);
+        if (r.deleted) trash.unshift(r); else saved.unshift(r);
+        changed = true;
+      }
+    }
+    for (const l of [...saved, ...trash]){ const r = rmap.get(l.id); if (!r || (l.updatedAt||0) > (r.updatedAt||0)) Cloud.put(l); }
+    if (changed){ saved.sort((a,b) => (b.updatedAt||0) - (a.updatedAt||0)); trash.sort((a,b) => (b.deletedAt||0) - (a.deletedAt||0)); persist(); renderSaved(); }
+  }
+  A.onAuthStateChanged(auth, u => {
+    Cloud.user = u || null;
+    $('syncOut').hidden = !!u; $('syncIn').hidden = !u;
+    if (unsub){ unsub(); unsub = null; }
+    if (!u){ state(''); return; }
+    $('syncWho').textContent = `Signed in as ${u.email}. Every save, update and delete syncs automatically.`;
+    state('Connecting…');
+    unsub = F.onSnapshot(F.collection(db, 'users', u.uid, 'bags'), {includeMetadataChanges:true}, snap => {
+      merge(snap.docs.map(d => ({id:d.id, ...d.data()})));
+      state(snap.metadata.hasPendingWrites ? 'Syncing…' : snap.metadata.fromCache ? 'Offline · will sync' : 'Synced ✓');
+    }, e => { state('Not synced'); msg('Sync stopped: ' + (e.code || e.message) + '. Check the Firestore rules, then reopen the app.'); });
+  });
+  const ERR = {'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'No account with that email yet. Tap Create account.','auth/email-already-in-use':'That email already has an account. Tap Sign in.','auth/weak-password':'Use a password with at least 6 characters.','auth/invalid-email':'That email address doesn\'t look right.','auth/missing-password':'Enter a password.','auth/network-request-failed':'No internet connection. Try again when you\'re online.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/operation-not-allowed':'Email/Password sign-in isn\'t turned on in Firebase (Authentication → Sign-in method).','auth/unauthorized-domain':'This website isn\'t authorised in Firebase (Authentication → Settings → Authorized domains).'};
+  const em = () => $('authEmail').value.trim(), pw = () => $('authPass').value;
+  const run = async (fn, ok) => { msg('…'); try { await fn(); msg(ok); $('authPass').value = ''; } catch (e) { msg(ERR[e.code] || ('Error: ' + (e.code || e.message))); } };
+  $('authIn').onclick = () => run(() => A.signInWithEmailAndPassword(auth, em(), pw()), 'Signed in. Your bags are syncing.');
+  $('authUp').onclick = () => run(() => A.createUserWithEmailAndPassword(auth, em(), pw()), 'Account created. Your bags on this phone are uploading now.');
+  $('authReset').onclick = () => { if (!em()){ msg('Type your email above first.'); return; } run(() => A.sendPasswordResetEmail(auth, em()), 'Password reset email sent. Check your inbox (and spam).'); };
+  $('authOut').onclick = () => run(() => A.signOut(auth), 'Signed out. Bags stay on this phone; sign in again to sync.');
+})();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();
