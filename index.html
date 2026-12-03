@@ -35,6 +35,14 @@ h2{font:600 17px/1.2 Sora,sans-serif;margin:0 0 12px}
 .scan{display:flex;gap:14px;align-items:center}
 .thumb{width:78px;height:96px;border-radius:14px;background:var(--soft);flex:none;object-fit:cover;display:grid;place-items:center;color:var(--mute);border:1px dashed var(--steel)}
 .thumb svg{width:34px;height:34px;opacity:.7}
+img.thumb{cursor:zoom-in}
+#zoom{position:fixed;inset:0;z-index:50;background:rgba(18,10,6,.88);display:grid;place-items:center;padding:24px;opacity:0;transition:opacity .2s;touch-action:pinch-zoom}
+#zoom[hidden]{display:none}
+#zoom.on{opacity:1}
+#zoom img{max-width:100%;max-height:82vh;border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.5);transform:scale(.92);transition:transform .2s}
+#zoom.on img{transform:scale(1)}
+#zoom p{position:absolute;bottom:calc(20px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#f6ece2;font:500 15px "DM Sans",sans-serif;margin:0}
+#zoom button{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;width:44px;height:44px;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;border:0;font-size:22px;padding:0}
 .btn{position:relative;display:inline-flex;align-items:center;gap:8px;font:600 16px "DM Sans";min-height:48px;padding:0 18px;border-radius:999px;background:linear-gradient(180deg,#e9b46a,#c98a3a);color:#1c120d;cursor:pointer;box-shadow:0 6px 16px -6px rgba(201,138,58,.8),inset 0 1px 0 rgba(255,255,255,.45)}
 .btn input{position:absolute;opacity:0;width:1px;height:1px}
 .btn svg{width:20px;height:20px}
@@ -211,7 +219,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   <details id="trashBox" hidden><summary id="trashSum">Deleted bags</summary><p class="meta" style="margin:6px 0 0">Deleted bags are kept here (and in your cloud database when signed in). Tap one to restore it.</p><div id="trashList"></div></details>
 </section>
 
-<p class="foot">Version 24. All your saved bags, with their photos, upload to your database automatically. Turn on Cloud sync to keep bags in your database. Deleted bags are kept and can be restored. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone unless you turn on cloud sync. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
+<p class="foot">Version 25. Tap a bag photo to see it full screen. All your saved bags, with their photos, upload to your database automatically. Turn on Cloud sync to keep bags in your database. Deleted bags are kept and can be restored. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone unless you turn on cloud sync. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
 </main>
 <div class="crop" id="crop" hidden role="dialog" aria-label="Crop the label">
   <p>Drag the box around the label<small>Include the name and the roast or tasting notes</small></p>
@@ -838,6 +846,22 @@ const FB_V = '10.12.2';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();
 }
+</script>
+<div id="zoom" hidden role="dialog" aria-label="Bag photo"><button type="button" aria-label="Close">✕</button><img alt="Bean bag"><p></p></div>
+<script>
+(() => {
+  const z = document.getElementById('zoom');
+  const close = () => { z.classList.remove('on'); setTimeout(() => { z.hidden = true; }, 200); };
+  document.addEventListener('click', e => {
+    const t = e.target;
+    if (t.id === 'thumb' && t.tagName === 'IMG' && t.src.startsWith('data:image/') || (t.id === 'thumb' && t.tagName === 'IMG' && t.src)){
+      z.querySelector('img').src = t.src;
+      z.querySelector('p').textContent = (document.getElementById('bname') || {}).textContent || '';
+      z.hidden = false; requestAnimationFrame(() => z.classList.add('on'));
+    } else if (!z.hidden && z.contains(t)) close();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !z.hidden) close(); });
+})();
 </script>
 </body>
 </html>
