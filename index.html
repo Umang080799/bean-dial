@@ -220,7 +220,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   <details id="trashBox" hidden><summary id="trashSum">Deleted bags</summary><p class="meta" style="margin:6px 0 0">Deleted bags are kept here (and in your cloud database when signed in). Tap one to restore it.</p><div id="trashList"></div></details>
 </section>
 
-<p class="foot">Version 30. Tap a bag photo to see it full screen. All your saved bags, with their photos, upload to your database automatically. Turn on Cloud sync to keep bags in your database. Deleted bags are kept and can be restored. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone unless you turn on cloud sync. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
+<p class="foot">Version 31. Tap a bag photo to see it full screen. All your saved bags, with their photos, upload to your database automatically. Turn on Cloud sync to keep bags in your database. Deleted bags are kept and can be restored. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone unless you turn on cloud sync. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
 </main>
 <div class="crop" id="crop" hidden role="dialog" aria-label="Crop the label">
   <p>Drag the box around the label<small>Include the name and the roast or tasting notes</small></p>
@@ -261,19 +261,7 @@ saved.forEach(b => { if (!b.id) b.id = newId(); if (!b.updatedAt) b.updatedAt = 
 trash.forEach(b => { if (!b.id) b.id = newId(); });
 persist();
 const Cloud = {user:null, put(){}, };
-const SEED = {'acfdb143-a8e1-46c3-bc5f-13eeef48c7a6':'seed/demello', 'd4c1d1b5-0852-4899-9626-5ab86c31e186':'seed/costarica'};
-const seeded = (async () => {
-  await null;
-  let fill = false;
-  for (const b of [...saved, ...trash]){ if (b.grind == null && BASE[b.roast]){ b.grind = clamp(BASE[b.roast] + (b.g||0), 1, 15); b.temp = TN[clamp(TEMPI[b.roast] + (b.t||0), 0, 2)]; fill = true; } }
-  if (fill) persist();
-  for (const [id, url] of Object.entries(SEED)){
-    const bag = [...saved, ...trash].find(b => b.id === id); if (!bag) continue;
-    if (!bag.meta){ try { bag.meta = await (await fetch(url + '.json')).json(); persist(); } catch (e) {} }
-    if (await IMG.get(id)) continue;
-    try { const bl = await (await fetch(url + '.jpg')).blob(); const d = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(bl); }); if (d.startsWith('data:image/')) await IMG.set(id, d); } catch (e) {}
-  }
-})();
+const seeded = Promise.resolve();
 const S = {meta:null, img:null, note:'', last:null, key:null, roast:'medium', mode:'double', g:0, t:0, name:'', roaster:'', src:'pick a roast'};
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 
