@@ -223,7 +223,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   </div>
 </section>
 
-<p class="foot">Version 18. Deleted bags are kept and can be restored. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone unless you turn on cloud sync. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
+<p class="foot">Version 19. Cloud sync is on. Deleted bags are kept and can be restored. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone unless you turn on cloud sync. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
 </main>
 <div class="crop" id="crop" hidden role="dialog" aria-label="Crop the label">
   <p>Drag the box around the label<small>Include the name and the roast or tasting notes</small></p>
@@ -738,7 +738,14 @@ $('file').addEventListener('change', async e => {
 
 
 // ---------- Cloud sync (Firebase). Paste your web app config here to turn it on.
-const FIREBASE = null;
+const FIREBASE = {
+  apiKey: "AIzaSyAoS1oHku3zBN0AuaZttXyuya5Au4tr3CU",
+  authDomain: "barista-centre.firebaseapp.com",
+  projectId: "barista-centre",
+  storageBucket: "barista-centre.firebasestorage.app",
+  messagingSenderId: "230178458790",
+  appId: "1:230178458790:web:aac514cdeb9da760967867"
+};
 const FB_V = '10.12.2';
 (async function initCloud(){
   if (!FIREBASE) return;
