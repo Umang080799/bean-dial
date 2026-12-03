@@ -219,7 +219,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   <details id="trashBox" hidden><summary id="trashSum">Deleted bags</summary><p class="meta" style="margin:6px 0 0">Deleted bags are kept here (and in your cloud database when signed in). Tap one to restore it.</p><div id="trashList"></div></details>
 </section>
 
-<p class="foot">Version 25. Tap a bag photo to see it full screen. All your saved bags, with their photos, upload to your database automatically. Turn on Cloud sync to keep bags in your database. Deleted bags are kept and can be restored. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone unless you turn on cloud sync. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
+<p class="foot">Version 26. Tap a bag photo to see it full screen. All your saved bags, with their photos, upload to your database automatically. Turn on Cloud sync to keep bags in your database. Deleted bags are kept and can be restored. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone unless you turn on cloud sync. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
 </main>
 <div class="crop" id="crop" hidden role="dialog" aria-label="Crop the label">
   <p>Drag the box around the label<small>Include the name and the roast or tasting notes</small></p>
@@ -260,7 +260,7 @@ saved.forEach(b => { if (!b.id) b.id = newId(); if (!b.updatedAt) b.updatedAt = 
 trash.forEach(b => { if (!b.id) b.id = newId(); });
 persist();
 const Cloud = {user:null, put(){}, };
-const SEED = {'acfdb143-a8e1-46c3-bc5f-13eeef48c7a6':'seed/demello'};
+const SEED = {'acfdb143-a8e1-46c3-bc5f-13eeef48c7a6':'seed/demello', 'd4c1d1b5-0852-4899-9626-5ab86c31e186':'seed/costarica'};
 const seeded = (async () => {
   await null;
   let fill = false;
@@ -573,7 +573,14 @@ function explain(gr, extra){
   const box = $('bwhy'); box.innerHTML = '';
   const add = (label, text, cls) => { const li = document.createElement('div'); li.className = 'wl' + (cls ? ' ' + cls : ''); const b = document.createElement('b'); b.textContent = label; const sp = document.createElement('span'); sp.textContent = text; li.append(b, sp); box.appendChild(li); };
   if (!gr){ if (extra) add('Why', extra); return; }
-  if (gr.saved){ add('Why', `You've saved this bag before, so your own dialled-in settings are used instead of a guess.`); return; }
+  if (gr.saved){
+    add('Why', `You've saved this bag before, so your own dialled-in settings are used instead of a guess.`);
+    const m = S.meta || {};
+    const nl = m.notesList && m.notesList.length ? m.notesList.join(', ') : m.notes;
+    if (nl) add('Tasting notes', String(nl).toLowerCase());
+    if (m.decision) add('Roast from notes', m.decision);
+    return;
+  }
   if (gr.manual){ add('Why', 'You picked this roast yourself.'); return; }
   if (gr.printed){ add('Roast on bag', `Found “${gr.printed}”${gr.fuzzy ? ' (slightly misread, matched anyway)' : ''}. A printed roast always wins over tasting notes.`, 'ok'); if (gr.notes) add('Tasting notes', gr.notes.toLowerCase()); return; }
   add('Roast on bag', 'Not printed, so it is estimated from the tasting notes and origin.');
@@ -689,16 +696,17 @@ function askCrop(url){
     $('ccancel').onclick = () => done('cancel');
   });
 }
+let scanTarget = null;
 function applyRead(text, names, st){
   const roaster = findRoaster(text);
   const rk = toks(roaster);
   const rj = rk.join(''); names = names.filter(n => { const nt = toks(n); return !(rk.length && (nt.every(w => rk.some(k => k===w || lev(k,w)<=1)) || (rj.length >= 5 && nt.join('').includes(rj)))); });
   const name = [roaster, names[0]].filter(Boolean).join(' · ') || names.slice(0,2).join(' · ');
   S.roaster = roaster;
-  const hit = findSaved(name) || matchSavedText(text);
+  const hit = findSaved(name) || matchSavedText(text) || scanTarget;
   const grNow = guessRoast(text);
   S.meta = extractMeta(text, grNow);
-  if (hit){ S.meta.roastSource = (hit.meta && hit.meta.roastSource) || 'saved'; Object.assign(S, {note:hit.note||'', key:hit.name, roast:hit.roast, g:hit.g, t:hit.t, name:hit.name, roaster:hit.roaster||roaster, src:'saved'}); explain({saved:true}); st.textContent = `Recognised “${hit.name}” from your saved bags, so your settings are loaded.`; }
+  if (hit){ S.meta.roastSource = (hit.meta && hit.meta.roastSource) || 'saved'; Object.assign(S, {note:hit.note||'', key:hit.name, roast:hit.roast, g:hit.g, t:hit.t, name:hit.name, roaster:hit.roaster||roaster, src:'saved'}); explain({saved:true}); st.textContent = hit === scanTarget && !findSaved(name) ? `Read the label and added its photo and notes to “${hit.name}”. Tap Update saved bag to keep them.` : `Recognised “${hit.name}” from your saved bags. Tap Update saved bag to keep the photo and notes.`; }
   else {
     S.key = null; S.note = '';
     const gr = guessRoast(text);
@@ -714,6 +722,7 @@ $('file').addEventListener('change', async e => {
   const file = e.target.files[0]; if (!file) return;
   const url = URL.createObjectURL(file);
   e.target.value = '';
+  scanTarget = (S.src === 'saved' && S.key) ? findSaved(S.key) : null;
   const area = await askCrop(url);
   const st = $('status');
   if (area === 'cancel'){ st.textContent = 'Scan cancelled.'; return; }
@@ -802,7 +811,7 @@ const FB_V = '10.12.2';
     let ok = 0, pics = 0;
     for (const b of all){ if (await Cloud.put(b)){ ok++; if (b.img || await IMG.get(b.id)) pics++; } }
     $('pushAll').disabled = false;
-    if (ok === all.length){ try { localStorage.setItem(PUSHED, '24'); } catch (e) {} msg(`Uploaded all ${ok} bag${ok>1?'s':''} to your database, ${pics} with photos.`); state('Synced ✓'); }
+    if (ok === all.length){ try { localStorage.setItem(PUSHED, '26'); } catch (e) {} msg(`Uploaded all ${ok} bag${ok>1?'s':''} to your database, ${pics} with photos.`); state('Synced ✓'); }
   }
   const PUSHED = 'beandial.pushed';
   $('pushAll').onclick = pushAll;
@@ -831,7 +840,7 @@ const FB_V = '10.12.2';
     unsub = F.onSnapshot(F.collection(db, 'bags'), {includeMetadataChanges:true}, snap => {
       merge(snap.docs.map(d => ({id:d.id, ...d.data()})));
       state(snap.metadata.hasPendingWrites ? 'Syncing…' : snap.metadata.fromCache ? 'Offline · will sync' : 'Synced ✓');
-      if (!snap.metadata.fromCache && !firstPush){ firstPush = true; let done = null; try { done = localStorage.getItem(PUSHED); } catch (e) {} if (done !== '24') pushAll(); }
+      if (!snap.metadata.fromCache && !firstPush){ firstPush = true; let done = null; try { done = localStorage.getItem(PUSHED); } catch (e) {} if (done !== '26') pushAll(); }
     }, e => { state('Not synced'); msg('Sync stopped: ' + (e.code || e.message) + (e.code === 'permission-denied' ? '. Publish the Firestore rules, then reopen the app.' : '. Reopen the app to retry.')); });
   }
   function stop(){ if (unsub){ unsub(); unsub = null; } Cloud.user = null; state('Off'); }
