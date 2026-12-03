@@ -210,6 +210,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   <p class="meta" style="margin:8px 0 0" id="syncHelp">Turn on to keep your bags in your cloud database. Every save, update and delete syncs automatically, and they survive deleting the app. Leave it off on friends' phones so their bags stay separate.</p>
   <button id="pushAll" type="button" style="margin-top:10px;width:100%">Upload all bags now</button>
   <div class="status" id="authMsg"></div>
+  <div id="devBox" hidden style="margin-top:10px;display:none;gap:8px;align-items:center"><span class="meta" style="flex:1;word-break:break-all">This phone's ID: <b id="devId"></b></span><button id="devCopy" type="button">Copy</button></div>
 </section>
 
 <section class="card saved" id="savedCard">
@@ -219,7 +220,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   <details id="trashBox" hidden><summary id="trashSum">Deleted bags</summary><p class="meta" style="margin:6px 0 0">Deleted bags are kept here (and in your cloud database when signed in). Tap one to restore it.</p><div id="trashList"></div></details>
 </section>
 
-<p class="foot">Version 27. Tap a bag photo to see it full screen. All your saved bags, with their photos, upload to your database automatically. Turn on Cloud sync to keep bags in your database. Deleted bags are kept and can be restored. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone unless you turn on cloud sync. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
+<p class="foot">Version 28. Tap a bag photo to see it full screen. All your saved bags, with their photos, upload to your database automatically. Turn on Cloud sync to keep bags in your database. Deleted bags are kept and can be restored. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone unless you turn on cloud sync. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
 </main>
 <div class="crop" id="crop" hidden role="dialog" aria-label="Crop the label">
   <p>Drag the box around the label<small>Include the name and the roast or tasting notes</small></p>
@@ -785,16 +786,18 @@ const FB_V = '10.12.2';
   const ON = 'beandial.sync';
   let on = false; try { on = localStorage.getItem(ON) === '1'; } catch (e) {}
   $('syncOn').checked = on;
-  let F = null, db = null, unsub = null;
+  let F = null, db = null, unsub = null, AU = null, auth = null;
   const FIELDS = ['name','roaster','roast','g','t','note','date','updatedAt','deleted','deletedAt','grind','temp','meta','img'];
   const clean = b => { const o = {}; FIELDS.forEach(k => { if (b[k] !== undefined) o[k] = b[k]; }); o.name = String(o.name||'').slice(0,120); o.note = String(o.note||'').slice(0,140); o.roaster = String(o.roaster||'').slice(0,80); o.deleted = !!b.deleted; if (o.deletedAt === undefined) o.deletedAt = null; return o; };
   async function load(){
     if (F) return true;
     try {
-      const [appM, fsM] = await Promise.all([
+      const [appM, fsM, auM] = await Promise.all([
         import(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-app.js`),
-        import(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-firestore.js`)]);
+        import(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-firestore.js`),
+        import(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-auth.js`)]);
       const app = appM.initializeApp(FIREBASE);
+      AU = auM; auth = auM.getAuth(app);
       try { db = fsM.initializeFirestore(app, {localCache: fsM.persistentLocalCache()}); } catch (e) { db = fsM.getFirestore(app); }
       F = fsM; return true;
     } catch (e) { state('Offline'); msg('Cloud sync needs internet to start. Your bags are still saved on this phone.'); return false; }
@@ -809,7 +812,7 @@ const FB_V = '10.12.2';
     if (!Cloud.user || !F || !b || !b.id) return false;
     state('Syncing…');
     try { await F.setDoc(F.doc(db, 'bags', b.id), await withImg(b), {merge:true}); return true; }
-    catch (e) { state('Not synced'); msg('Couldn\'t sync “' + (b.name||'bag') + '”: ' + (e.code || e.message || 'unknown error') + (e.code === 'permission-denied' ? '. Check the Firestore rules are published.' : '. Tap Upload all bags now to retry.')); return false; }
+    catch (e) { state('Not synced'); msg('Couldn\'t sync “' + (b.name||'bag') + '”: ' + (e.code || e.message || 'unknown error') + (e.code === 'permission-denied' ? '. This phone isn\'t allowed to edit. Check its ID is in the Firestore rules.' : '. Tap Upload all bags now to retry.')); return false; }
   };
   async function pushAll(){
     await seeded;
@@ -823,6 +826,7 @@ const FB_V = '10.12.2';
   }
   const PUSHED = 'beandial.pushed';
   $('pushAll').onclick = pushAll;
+  $('devCopy').onclick = () => { const t = $('devId').textContent; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { $('devCopy').textContent = 'Copied'; setTimeout(() => { $('devCopy').textContent = 'Copy'; }, 1500); }).catch(() => { getSelection().selectAllChildren($('devId')); }); };
   function merge(remote){
     remote = remote.map(r => { if (r.img){ IMG.set(r.id, r.img); } const {img, ...o} = r; return o; });
     const all = new Map([...saved, ...trash].map(b => [b.id, b]));
@@ -843,7 +847,16 @@ const FB_V = '10.12.2';
   async function start(){
     msg('');
     if (!(await load())) return;
-    Cloud.user = {device:true};
+    let uid = null;
+    try {
+      uid = auth.currentUser ? auth.currentUser.uid : await new Promise((res, rej) => { const off = AU.onAuthStateChanged(auth, u => { if (u){ off(); res(u.uid); } }); AU.signInAnonymously(auth).catch(e => { off(); rej(e); }); });
+    } catch (e) {
+      state('Not synced');
+      msg(/operation-not-allowed|admin-restricted/.test(e.code || '') ? 'Turn on Anonymous sign-in in Firebase (Authentication → Sign-in method), then reopen the app.' : 'Couldn\'t get this phone\'s ID: ' + (e.code || e.message) + '. Reopen the app to retry.');
+      return;
+    }
+    $('devId').textContent = uid; $('devBox').style.display = 'flex'; $('devBox').hidden = false;
+    Cloud.user = {device:true, uid};
     state('Connecting…');
     unsub = F.onSnapshot(F.collection(db, 'bags'), {includeMetadataChanges:true}, snap => {
       merge(snap.docs.map(d => ({id:d.id, ...d.data()})));
