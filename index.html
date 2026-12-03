@@ -95,6 +95,12 @@ input[type=text]{font:16px "DM Sans";width:100%;min-height:46px;border-radius:14
 .tseg button[aria-pressed=true]{background:var(--btn);color:var(--btnink)}
 .tseg button:disabled{opacity:.4}
 #note{margin-top:12px}
+.sw{display:flex;align-items:center;gap:12px;font-weight:600;cursor:pointer;min-height:44px}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.knob{width:52px;height:32px;border-radius:999px;background:var(--steel);position:relative;flex:none;transition:background .2s}
+.knob:after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.sw input:checked+.knob{background:var(--crema2)}.sw input:checked+.knob:after{transform:translateX(20px)}
+.sw input:focus-visible+.knob{outline:3px solid var(--crema);outline-offset:2px}
 input[type=email],input[type=password]{font:16px "DM Sans";width:100%;min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:0 14px;margin-top:8px}
 .linkish{background:none;border:0;color:var(--crema2);font-size:14px;min-height:36px;padding:0;margin-top:6px;text-decoration:underline}
 #trashList button{width:100%;text-align:left;margin-top:8px;display:flex;justify-content:space-between;gap:10px;background:var(--soft);border-color:transparent;opacity:.85}
@@ -193,17 +199,8 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
 
 <section class="card" id="syncCard" hidden>
   <div class="shead"><h2>Cloud sync</h2><span class="cnt" id="syncState"></span></div>
-  <div id="syncOut">
-    <p class="meta" style="margin:0 0 8px">Sign in to keep your bags in your own cloud database. They sync automatically on every change, across devices, and survive deleting the app.</p>
-    <input type="email" id="authEmail" placeholder="Email" autocomplete="username" autocapitalize="off" spellcheck="false" aria-label="Email">
-    <input type="password" id="authPass" placeholder="Password (6+ characters)" autocomplete="current-password" aria-label="Password">
-    <div class="row"><button class="primary" id="authIn">Sign in</button><button id="authUp">Create account</button></div>
-    <button id="authReset" class="linkish">Forgot password?</button>
-  </div>
-  <div id="syncIn" hidden>
-    <p class="meta" style="margin:0" id="syncWho"></p>
-    <div class="row"><button id="authOut">Sign out</button></div>
-  </div>
+  <label class="sw"><input type="checkbox" id="syncOn"><span class="knob" aria-hidden="true"></span><span>Sync bags on this device</span></label>
+  <p class="meta" style="margin:8px 0 0" id="syncHelp">Turn on to keep your bags in your cloud database. Every save, update and delete syncs automatically, and they survive deleting the app. Leave it off on friends' phones so their bags stay separate.</p>
   <div class="status" id="authMsg"></div>
 </section>
 
@@ -223,7 +220,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   </div>
 </section>
 
-<p class="foot">Version 19. Cloud sync is on. Deleted bags are kept and can be restored. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone unless you turn on cloud sync. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
+<p class="foot">Version 20. Turn on Cloud sync to keep bags in your database. Deleted bags are kept and can be restored. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone unless you turn on cloud sync. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
 </main>
 <div class="crop" id="crop" hidden role="dialog" aria-label="Crop the label">
   <p>Drag the box around the label<small>Include the name and the roast or tasting notes</small></p>
@@ -477,7 +474,7 @@ $('save').onclick = () => {
   // another bag that already had this name gets replaced: keep it in Deleted bags rather than losing it
   saved.filter(b => b.id !== entry.id && (b.name||'').toLowerCase() === nl).forEach(b => { const d = {...b, deleted:true, deletedAt:now, updatedAt:now}; trash.unshift(d); Cloud.put(d); });
   saved = saved.filter(b => b.id !== entry.id && (b.name||'').toLowerCase() !== nl); saved.unshift(entry); S.key = name; saved = saved.slice(0,1000);
-  if (persist()) $('fb').textContent = (old && old !== nl ? `Renamed and saved as “${name}”.` : old ? `Updated “${name}”.` : `Saved “${name}”.`) + (Cloud.user ? ' Syncing to your cloud.' : ' Stored on this phone.');
+  if (persist()) $('fb').textContent = (old && old !== nl ? `Renamed and saved as “${name}”.` : old ? `Updated “${name}”.` : `Saved “${name}”.`) + (Cloud.user ? ' Syncing to the cloud.' : ' Stored on this phone.');
   else $('fb').textContent = 'Couldn\'t save: this browser is blocking storage (private browsing?).';
   Cloud.put(entry);
   render();
@@ -752,23 +749,27 @@ const FB_V = '10.12.2';
   $('syncCard').hidden = false;
   const msg = t => { $('authMsg').textContent = t; };
   const state = t => { $('syncState').textContent = t; };
-  let A, F, auth, db, unsub = null;
-  try {
-    const [appM, authM, fsM] = await Promise.all([
-      import(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-app.js`),
-      import(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-auth.js`),
-      import(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-firestore.js`)]);
-    A = authM; F = fsM;
-    const app = appM.initializeApp(FIREBASE);
-    auth = A.getAuth(app);
-    try { db = F.initializeFirestore(app, {localCache: F.persistentLocalCache()}); } catch (e) { db = F.getFirestore(app); }
-  } catch (e) { state('Offline'); msg('Cloud sync needs internet to start. Your bags are still saved on this phone.'); return; }
+  const ON = 'beandial.sync';
+  let on = false; try { on = localStorage.getItem(ON) === '1'; } catch (e) {}
+  $('syncOn').checked = on;
+  let F = null, db = null, unsub = null;
   const FIELDS = ['name','roaster','roast','g','t','note','date','updatedAt','deleted','deletedAt'];
-  const clean = b => { const o = {}; FIELDS.forEach(k => { if (b[k] !== undefined) o[k] = b[k]; }); o.deleted = !!b.deleted; if (o.deletedAt === undefined) o.deletedAt = null; return o; };
+  const clean = b => { const o = {}; FIELDS.forEach(k => { if (b[k] !== undefined) o[k] = b[k]; }); o.name = String(o.name||'').slice(0,120); o.note = String(o.note||'').slice(0,140); o.roaster = String(o.roaster||'').slice(0,80); o.deleted = !!b.deleted; if (o.deletedAt === undefined) o.deletedAt = null; return o; };
+  async function load(){
+    if (F) return true;
+    try {
+      const [appM, fsM] = await Promise.all([
+        import(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-app.js`),
+        import(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-firestore.js`)]);
+      const app = appM.initializeApp(FIREBASE);
+      try { db = fsM.initializeFirestore(app, {localCache: fsM.persistentLocalCache()}); } catch (e) { db = fsM.getFirestore(app); }
+      F = fsM; return true;
+    } catch (e) { state('Offline'); msg('Cloud sync needs internet to start. Your bags are still saved on this phone.'); return false; }
+  }
   Cloud.put = b => {
-    if (!Cloud.user || !b || !b.id) return;
+    if (!Cloud.user || !F || !b || !b.id) return;
     state('Syncing…');
-    F.setDoc(F.doc(db, 'users', Cloud.user.uid, 'bags', b.id), clean(b), {merge:true}).catch(e => { state('Not synced'); msg('Couldn\'t sync: ' + (e.code || e.message || 'unknown error') + '. It will retry when you save again.'); });
+    F.setDoc(F.doc(db, 'bags', b.id), clean(b), {merge:true}).catch(e => { state('Not synced'); msg('Couldn\'t sync: ' + (e.code || e.message || 'unknown error') + (e.code === 'permission-denied' ? '. Check the Firestore rules are published.' : '. It will retry next time you save.')); });
   };
   function merge(remote){
     const all = new Map([...saved, ...trash].map(b => [b.id, b]));
@@ -785,25 +786,23 @@ const FB_V = '10.12.2';
     for (const l of [...saved, ...trash]){ const r = rmap.get(l.id); if (!r || (l.updatedAt||0) > (r.updatedAt||0)) Cloud.put(l); }
     if (changed){ saved.sort((a,b) => (b.updatedAt||0) - (a.updatedAt||0)); trash.sort((a,b) => (b.deletedAt||0) - (a.deletedAt||0)); persist(); renderSaved(); }
   }
-  A.onAuthStateChanged(auth, u => {
-    Cloud.user = u || null;
-    $('syncOut').hidden = !!u; $('syncIn').hidden = !u;
-    if (unsub){ unsub(); unsub = null; }
-    if (!u){ state(''); return; }
-    $('syncWho').textContent = `Signed in as ${u.email}. Every save, update and delete syncs automatically.`;
+  async function start(){
+    msg('');
+    if (!(await load())) return;
+    Cloud.user = {device:true};
     state('Connecting…');
-    unsub = F.onSnapshot(F.collection(db, 'users', u.uid, 'bags'), {includeMetadataChanges:true}, snap => {
+    unsub = F.onSnapshot(F.collection(db, 'bags'), {includeMetadataChanges:true}, snap => {
       merge(snap.docs.map(d => ({id:d.id, ...d.data()})));
       state(snap.metadata.hasPendingWrites ? 'Syncing…' : snap.metadata.fromCache ? 'Offline · will sync' : 'Synced ✓');
-    }, e => { state('Not synced'); msg('Sync stopped: ' + (e.code || e.message) + '. Check the Firestore rules, then reopen the app.'); });
+    }, e => { state('Not synced'); msg('Sync stopped: ' + (e.code || e.message) + (e.code === 'permission-denied' ? '. Publish the Firestore rules, then reopen the app.' : '. Reopen the app to retry.')); });
+  }
+  function stop(){ if (unsub){ unsub(); unsub = null; } Cloud.user = null; state('Off'); }
+  $('syncOn').addEventListener('change', e => {
+    const v = e.target.checked; try { localStorage.setItem(ON, v ? '1' : '0'); } catch (x) {}
+    if (v){ start(); msg('Sync is on. Your bags are uploading, and bags from the cloud will appear here.'); }
+    else { stop(); msg('Sync is off on this device. Your bags stay on this phone and in the cloud.'); }
   });
-  const ERR = {'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'No account with that email yet. Tap Create account.','auth/email-already-in-use':'That email already has an account. Tap Sign in.','auth/weak-password':'Use a password with at least 6 characters.','auth/invalid-email':'That email address doesn\'t look right.','auth/missing-password':'Enter a password.','auth/network-request-failed':'No internet connection. Try again when you\'re online.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/operation-not-allowed':'Email/Password sign-in isn\'t turned on in Firebase (Authentication → Sign-in method).','auth/unauthorized-domain':'This website isn\'t authorised in Firebase (Authentication → Settings → Authorized domains).'};
-  const em = () => $('authEmail').value.trim(), pw = () => $('authPass').value;
-  const run = async (fn, ok) => { msg('…'); try { await fn(); msg(ok); $('authPass').value = ''; } catch (e) { msg(ERR[e.code] || ('Error: ' + (e.code || e.message))); } };
-  $('authIn').onclick = () => run(() => A.signInWithEmailAndPassword(auth, em(), pw()), 'Signed in. Your bags are syncing.');
-  $('authUp').onclick = () => run(() => A.createUserWithEmailAndPassword(auth, em(), pw()), 'Account created. Your bags on this phone are uploading now.');
-  $('authReset').onclick = () => { if (!em()){ msg('Type your email above first.'); return; } run(() => A.sendPasswordResetEmail(auth, em()), 'Password reset email sent. Check your inbox (and spam).'); };
-  $('authOut').onclick = () => run(() => A.signOut(auth), 'Signed out. Bags stay on this phone; sign in again to sync.');
+  if (on) start(); else state('Off');
 })();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
