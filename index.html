@@ -219,7 +219,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   <details id="trashBox" hidden><summary id="trashSum">Deleted bags</summary><p class="meta" style="margin:6px 0 0">Deleted bags are kept here (and in your cloud database when signed in). Tap one to restore it.</p><div id="trashList"></div></details>
 </section>
 
-<p class="foot">Version 32. Tap a bag photo to see it full screen. All your saved bags, with their photos, upload to your database automatically. Turn on Cloud sync to keep bags in your database. Deleted bags are kept and can be restored. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone unless you turn on cloud sync. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
+<p class="foot">Version 33. Tap a bag photo to see it full screen. All your saved bags, with their photos, upload to your database automatically. Turn on Cloud sync to keep bags in your database. Deleted bags are kept and can be restored. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone unless you turn on cloud sync. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
 </main>
 <div class="crop" id="crop" hidden role="dialog" aria-label="Crop the label">
   <p>Drag the box around the label<small>Include the name and the roast or tasting notes</small></p>
@@ -460,6 +460,10 @@ const ROASTERS = [['Rooftop Coffee Roasters',['rooftop','fernie bc']],['De Mello
 function findRoaster(text){
   const t = toks(text), joined = t.join('');
   for (const [name, keys] of ROASTERS){ for (const k of keys){ if (!k.includes(' ') && joined.includes(k) && k.length>=6) return name; if (hasPhrase(t,k)) return name; } }
+  for (const line of text.split(/\n/)){
+    const m = line.trim().match(/^([A-Za-z][A-Za-z.&' ]{1,28}?)\s+(coffee\s+(?:laboratory|lab|roasters?|roastery|company|co\.?)|roasters|roastery|coffee roasters)$/i);
+    if (m && !/^(house|single|espresso|origin|the)$/i.test(m[1].trim())) return (m[1].trim() + ' ' + m[2].trim()).toLowerCase().replace(/(^|[\s.])([a-z])/g, (x, a, b) => a + b.toUpperCase());
+  }
   return '';
 }
 const LIGHT = ['apple','green apple','pear','marmalade','grape','white grape','cranberry','currant','kiwi','melon','lychee','pineapple','floral','jasmine','bergamot','citrus','lemon','lime','grapefruit','orange','berry','blueberry','strawberry','raspberry','blackberry','peach','apricot','stone fruit','tropical','mango','passion','hibiscus','rose','lavender','black tea','tea','bright','juicy','sparkling','kenya','ethiopia','yirgacheffe','gesha','geisha'];
@@ -537,6 +541,8 @@ function guessRoast(raw){
     [/(french roast|italian roast|vienna roast|dark roast|roast\s*:?\s*dark|espresso roast)/,'dark'],
     [/(medium roast|roast\s*:?\s*medium)/,'medium'],
     [/(light roast|blonde roast|roast\s*:?\s*light|filter roast|nordic)/,'light']];
+  const lab = t.match(/roast(?:ing)?\s+(?:level|profile|degree|type|colou?r|style|grade)\s*(light[\s-]*medium|medium[\s-]*light|medium[\s-]*dark|dark[\s-]*medium|light|medium|dark|blonde)\b/);
+  if (lab){ const v = lab[1].replace(/[\s-]+/g,' '); const k = {'light medium':'light-medium','medium light':'light-medium','medium dark':'medium-dark','dark medium':'medium-dark',blonde:'light'}[v] || v; return {roast:k, src:'from the bag', printed:lab[0].trim(), notes, L:[], M:[], D:[]}; }
   for (const [re,k] of printed){ const m = t.match(re); if (m) return {roast:k, src:'from the bag', printed:m[0].trim(), notes, L:[], M:[], D:[]}; }
   const tt = toks(t);
   const FZ = [['light medium','light-medium'],['medium light','light-medium'],['medium dark','medium-dark'],['french roast','dark'],['italian roast','dark'],['dark roast','dark'],['espresso roast','dark'],['medium roast','medium'],['light roast','light'],['blonde roast','light']];
@@ -580,7 +586,7 @@ function explain(gr, extra){
   add('Tip', 'This is an educated guess. If the roaster lists a roast level online, pick that instead.');
 }
 const STOP = /^(producer|region|origin|varietal|variety|process|processing|altitude|elevation|tasting|notes?|farm|roast(ed)?|date|best|net|weight|whole|bean|beans|grind|lot|harvest|masl|importer)$/i;
-const DROP = /^(coffee|roasters?|roastery|torr[eé]facteur|company|co|inc|ltd|est|since|the|espresso|blend)$/i;
+const DROP = /^(coffee|roasters?|roastery|torr[eé]facteur|company|co|inc|ltd|est|since|the|espresso|beans?|laboratory|lab)$/i;
 function pickNames(c){
   // text read the same way in several passes is more trustworthy; real names tend to be longer or multi-word
   const cnt = new Map(), order = [];
@@ -601,6 +607,7 @@ function bigLines(data){
     const capsLine = toks.some(w => w.t.length>=3 && w.t === w.t.toUpperCase());
     const keep = toks.filter(w => !DROP.test(w.t) && !(capsLine && w.t !== w.t.toUpperCase()) && !(w.t.length<=2 && w.c<85));
     const letters = keep.map(w=>w.t).join('').length;
+    if (keep.length === 1 && /^blend$/i.test(keep[0].t)) continue;
     if (letters < 4 || keep.length > 4 || keep.some(w => /[a-z][A-Z]/.test(w.t))) continue;
     out.push({t:keep.map(w=>w.t).join(' '), h:med(keep.map(w=>w.h)), y:l.bbox ? l.bbox.y0 : 0});
   }
