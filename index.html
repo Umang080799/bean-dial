@@ -219,7 +219,7 @@ ol li:not(:last-child):after{content:"";position:absolute;left:12.5px;top:30px;b
   <details id="trashBox" hidden><summary id="trashSum">Deleted bags</summary><p class="meta" style="margin:6px 0 0">Deleted bags are kept here (and in your cloud database when signed in). Tap one to restore it.</p><div id="trashList"></div></details>
 </section>
 
-<p class="foot">Version 34. Tap a bag photo to see it full screen. All your saved bags, with their photos, upload to your database automatically. Turn on Cloud sync to keep bags in your database. Deleted bags are kept and can be restored. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone unless you turn on cloud sync. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
+<p class="foot">Version 35. Tap a bag photo to see it sharp and full screen. All your saved bags, with their photos, upload to your database automatically. Turn on Cloud sync to keep bags in your database. Deleted bags are kept and can be restored. Use − / + and MIN·MED·MAX to set exactly what worked, add a note, then save. Edit the name and tap save to rename a bag, or ✕ to delete it. Saved bags stay on this phone unless you turn on cloud sync. Starting points follow the Arte Evo manual (15 grind settings, default 9; MIN dark, MED medium-dark, MAX light-medium; fill to the dose line) plus common barista practice. Trust the shot check.</p>
 </main>
 <div class="crop" id="crop" hidden role="dialog" aria-label="Crop the label">
   <p>Drag the box around the label<small>Include the name and the roast or tasting notes</small></p>
@@ -259,7 +259,7 @@ const IMG = (() => {
 saved.forEach(b => { if (!b.id) b.id = newId(); if (!b.updatedAt) b.updatedAt = 0; });
 trash.forEach(b => { if (!b.id) b.id = newId(); });
 persist();
-const Cloud = {user:null, put(){}, };
+const Cloud = {user:null, put(){}, putPhoto(){}, async getPhoto(){ return null; }, };
 const seeded = Promise.resolve();
 const S = {meta:null, img:null, note:'', last:null, key:null, roast:'medium', mode:'double', g:0, t:0, name:'', roaster:'', src:'pick a roast'};
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
@@ -422,6 +422,8 @@ $('save').onclick = () => {
   const entry = {id: prev ? prev.id : newId(), name, roaster:S.roaster, roast:S.roast, g:S.g, t:S.t, note:(S.note||'').slice(0,140), date:new Date().toISOString().slice(0,10), updatedAt: now,
     grind: R0.g, temp: TN[R0.ti], meta: S.meta || (prev && prev.meta) || null};
   if (S.img){ entry.img = S.img; IMG.set(entry.id, S.img); }
+  if (S.full){ IMG.set('full:' + entry.id, S.full); Cloud.putPhoto(entry.id, S.full); S.full = null; }
+  curBag = entry.id;
   // another bag that already had this name gets replaced: keep it in Deleted bags rather than losing it
   saved.filter(b => b.id !== entry.id && (b.name||'').toLowerCase() === nl).forEach(b => { const d = {...b, deleted:true, deletedAt:now, updatedAt:now}; trash.unshift(d); Cloud.put(d); });
   saved = saved.filter(b => b.id !== entry.id && (b.name||'').toLowerCase() !== nl); saved.unshift(entry); S.key = name; saved = saved.slice(0,1000);
@@ -514,7 +516,22 @@ async function thumbData(file){
     return c.toDataURL('image/jpeg', 0.62);
   } catch (e) { return null; }
 }
+async function fullData(file){
+  try {
+    const img = await createImageBitmap(file);
+    for (const [px, q] of [[1600, .8], [1400, .7], [1100, .65]]){
+      const k = Math.min(1, px / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const d = c.toDataURL('image/jpeg', q); if (d.length < 900000) return d;
+    }
+  } catch (e) {}
+  return null;
+}
+var curBag = null;
+window.__bd = {img: id => IMG.get(id), photo: id => Cloud.getPhoto(id), get cur(){ return curBag; }};
 async function showThumb(id, img){
+  curBag = id || null;
   const src = img || (id ? await IMG.get(id) : null);
   $('thumb').outerHTML = src ? `<img class="thumb" id="thumb" alt="Bean bag" src="${src.startsWith('data:image/') ? src : ''}">` : THUMB_EMPTY;
 }
@@ -702,7 +719,7 @@ function applyRead(text, names, st){
   const metaNow = extractMeta(text, grNow);
   const coffeeish = !!(grNow || roaster || (metaNow.origin && metaNow.origin.length) || metaNow.process || (metaNow.notesList && metaNow.notesList.length) || /co+ffee|caf[eé]|roast|espresso|beans?\b|arabica|single origin|blend/i.test(text));
   if (!coffeeish){
-    S.img = null;
+    S.img = null; S.full = null;
     if (S.src === 'saved' && S.key){ const b = findSaved(S.key); showThumb(b && b.id); } else showThumb(null);
     st.textContent = 'That doesn\'t look like a coffee bag, so nothing was changed. Scan the front label of the bag.';
     return;
@@ -729,8 +746,8 @@ $('file').addEventListener('change', async e => {
   const area = await askCrop(url);
   const st = $('status');
   if (area === 'cancel'){ st.textContent = 'Scan cancelled.'; return; }
-  $('thumb').outerHTML = `<img class="thumb" id="thumb" alt="Bean bag" src="${url}">`;
-  S.img = await thumbData(file);
+  $('thumb').outerHTML = `<img class="thumb" id="thumb" alt="Bean bag" src="${url}">`; curBag = null;
+  S.img = await thumbData(file); S.full = await fullData(file);
   try {
     st.textContent = 'Loading the label reader (first time needs internet)…';
     await loadTess();
@@ -808,13 +825,22 @@ const FB_V = '10.12.2';
     try { await F.setDoc(F.doc(db, 'bags', b.id), await withImg(b), {merge:true}); return true; }
     catch (e) { state('Not synced'); msg('Couldn\'t sync “' + (b.name||'bag') + '”: ' + (e.code || e.message || 'unknown error') + (e.code === 'permission-denied' ? '. This phone isn\'t allowed to edit. Check its ID is in the Firestore rules.' : '. Tap Upload all bags now to retry.')); return false; }
   };
+  Cloud.putPhoto = async (id, img) => {
+    if (!Cloud.user || !F || !id || !img) return false;
+    try { await F.setDoc(F.doc(db, 'photos', id), {img, updatedAt: Date.now()}); return true; }
+    catch (e) { msg('Couldn\'t upload the full photo: ' + (e.code || e.message) + (e.code === 'permission-denied' ? '. Add the photos rules in Firebase.' : '')); return false; }
+  };
+  Cloud.getPhoto = async id => {
+    if (!Cloud.user || !F || !id) return null;
+    try { const d = await F.getDoc(F.doc(db, 'photos', id)); const v = d.exists() ? d.data().img : null; if (v) IMG.set('full:' + id, v); return v; } catch (e) { return null; }
+  };
   async function pushAll(){
     await seeded;
     if (!Cloud.user || !F) { msg('Turn on sync first.'); return; }
     const all = [...saved, ...trash]; if (!all.length){ msg('No bags on this phone to upload.'); return; }
     $('pushAll').disabled = true; msg(`Uploading ${all.length} bag${all.length>1?'s':''}…`);
     let ok = 0, pics = 0;
-    for (const b of all){ if (await Cloud.put(b)){ ok++; if (b.img || await IMG.get(b.id)) pics++; } }
+    for (const b of all){ if (await Cloud.put(b)){ ok++; if (b.img || await IMG.get(b.id)) pics++; const f = await IMG.get('full:' + b.id); if (f) await Cloud.putPhoto(b.id, f); } }
     $('pushAll').disabled = false;
     if (ok === all.length){ try { localStorage.setItem(PUSHED, '26'); } catch (e) {} msg(`Uploaded all ${ok} bag${ok>1?'s':''} to your database, ${pics} with photos.`); state('Synced ✓'); }
   }
@@ -878,9 +904,17 @@ render();
   document.addEventListener('click', e => {
     const t = e.target;
     if (t.id === 'thumb' && t.tagName === 'IMG' && t.src.startsWith('data:image/') || (t.id === 'thumb' && t.tagName === 'IMG' && t.src)){
-      z.querySelector('img').src = t.src;
-      z.querySelector('p').textContent = (document.getElementById('bname') || {}).textContent || '';
+      const zi = z.querySelector('img'), zp = z.querySelector('p'), title = (document.getElementById('bname') || {}).textContent || '';
+      zi.src = t.src; zp.textContent = title;
       z.hidden = false; requestAnimationFrame(() => z.classList.add('on'));
+      const bd = window.__bd, id = bd && bd.cur;
+      if (id){
+        bd.img('full:' + id).then(v => v || (zp.textContent = title + ' · loading sharper photo…', bd.photo(id))).then(v => {
+          if (bd.cur !== id || z.hidden) return;
+          if (v && v.startsWith('data:image/')) zi.src = v;
+          zp.textContent = title + (v ? '' : ' · no sharper photo saved. Scan the bag again to add one.');
+        });
+      }
     } else if (!z.hidden && z.contains(t)) close();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !z.hidden) close(); });
